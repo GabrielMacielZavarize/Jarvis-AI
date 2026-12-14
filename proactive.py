@@ -60,7 +60,7 @@ API_PREFIX = "/api/proactive"
 
 Priority = Literal["low", "normal", "high", "critical"]
 PRIORITY_ORDER: dict[str, int] = {"low": 0, "normal": 1, "high": 2, "critical": 3}
-Topic = Literal["reminders", "battery", "performance", "downloads", "disk", "watch", "tasks", "focus", "certs", "network"]
+Topic = Literal["reminders", "battery", "performance", "downloads", "disk", "watch", "tasks", "focus", "certs", "network", "jobs", "weekly"]
 TOPIC_LABELS: dict[str, str] = {
     "reminders": "Lembretes",
     "battery": "Bateria",
@@ -72,6 +72,8 @@ TOPIC_LABELS: dict[str, str] = {
     "focus": "Foco",
     "certs": "Certificados",
     "network": "Rede",
+    "jobs": "Segundo plano",
+    "weekly": "Resumo da semana",
 }
 Route = Literal["speak", "wake", "hud"]
 
@@ -1312,6 +1314,8 @@ class ProactiveEngine:
         self.recent: deque[dict[str, Any]] = deque(maxlen=20)
         self._next_run: dict[int, float] = {}
         self._task: asyncio.Task[None] | None = None
+        # Quem mais quer saber de cada aviso entregue (o celular, CEL-48; o resumo da semana, SEM-50).
+        self.listeners: list[Callable[[list[tuple[Notice, Route]]], None]] = []
 
     @classmethod
     def for_settings(cls, settings: Settings, hub: WakeTarget, **kwargs: Any) -> ProactiveEngine:
@@ -1463,6 +1467,11 @@ class ProactiveEngine:
                 result = self.hub.trigger(1.0, reason="notice")
                 if result.get("opened_browser"):
                     self.open_browser(self.hud_url)
+        for listener in self.listeners:
+            try:
+                listener(routed)
+            except Exception:
+                logger.exception("Um ouvinte dos avisos proativos falhou.")
         return routed
 
     async def tick(self) -> list[tuple[Notice, Route]]:
@@ -1578,6 +1587,7 @@ TOPIC_ALIASES = {
     "certificado": "certs", "certificados": "certs", "https": "certs", "ssl": "certs",
     "rede": "network", "wifi": "network", "wi-fi": "network", "aparelho": "network", "aparelhos": "network",
     "dispositivo": "network", "dispositivos": "network", "roteador": "network",
+    "segundo plano": "jobs", "pesquisa": "jobs", "pesquisas": "jobs", "semana": "weekly", "semanal": "weekly",
 }
 ALL_WORDS = {"tudo", "todos", "todas", "all"}
 
@@ -1742,7 +1752,7 @@ def _settings_quiet_hours() -> tuple[int, int] | None:
 async def configure_alerts(
     context: RunContext,
     action: Literal["mute", "unmute", "quiet_hours", "status"],
-    topic: Literal["battery", "performance", "downloads", "disk", "reminders", "watch", "tasks", "focus", "certs", "network", "all"] | None = None,
+    topic: Literal["battery", "performance", "downloads", "disk", "reminders", "watch", "tasks", "focus", "certs", "network", "jobs", "weekly", "all"] | None = None,
     hours: float | None = None,
     quiet_start: str | None = None,
     quiet_end: str | None = None,
@@ -1762,7 +1772,8 @@ async def configure_alerts(
         topic: battery, performance (CPU/RAM), downloads, disk, reminders, watch (errors in the
             window watched by watch_screen), tasks (morning summary of tasks), focus (the focus session's
             block changes), certs (the daily check of the HTTPS certificates of the user's own domains),
-            network (new devices on the Wi-Fi, when JARVIS_NETWORK_WATCH is on) or all.
+            network (new devices on the Wi-Fi, when JARVIS_NETWORK_WATCH is on), jobs (the end of a
+            background job), weekly (the Friday summary of the week) or all.
         hours: Mute only for this many hours; omit to mute until the user lifts it.
         quiet_start: Start of the quiet hours ("23:00"), or "off" to turn them off.
         quiet_end: End of the quiet hours ("07:00").
@@ -1774,7 +1785,7 @@ async def configure_alerts(
         topics = _topics(topic)
         if not topics:
             await tool_status("configure_alerts", "error")
-            return f"Assunto desconhecido: '{topic}'. Use battery, performance, downloads, disk, reminders, watch, tasks, focus, certs, network ou all."
+            return f"Assunto desconhecido: '{topic}'. Use battery, performance, downloads, disk, reminders, watch, tasks, focus, certs, network, jobs, weekly ou all."
         labels = ", ".join(TOPIC_LABELS[name].lower() for name in topics)
         if action == "mute":
             until = now + dt.timedelta(hours=hours) if hours and hours > 0 else None

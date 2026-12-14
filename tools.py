@@ -1492,4 +1492,16 @@ def build_tools(settings: Settings) -> list[Any]:
             from screen_watch import build_watch_tools
 
             tools.extend(build_watch_tools(settings))
+    if settings.push_enabled:  # CEL-48
+        from push import build_push_tools
+
+        tools.extend(build_push_tools(settings.hud_url))
+    if settings.background_jobs_enabled:  # SEG-49
+        from background_jobs import build_jobs_tools
+
+        tools.extend(build_jobs_tools(settings.hud_url))
+    if settings.weekly_enabled:  # SEM-50
+        from weekly import build_weekly_tools
+
+        tools.extend(build_weekly_tools(settings.hud_url))
     return tools

@@ -46,6 +46,10 @@ from tasks import build_tasks_router
 from routines import RoutineScheduler
 from context_triggers import ContextWatcher
 from proactive import Notice, ProactiveEngine, build_proactive_router
+import weekly
+from background_jobs import JobRunner, build_jobs_router
+from background_jobs import configure as configure_jobs_model
+from push import AwayProbe, PushNotifier, build_push_router, meeting_notice
 from screen_watch import attach_screen_watch, build_watch_router
 from presence import NEEDS_CAMERA, PresenceService, get_service, voice_action
 from personas import is_persona, save_persona, saved_persona
@@ -148,6 +152,9 @@ MJPEG_BOUNDARY = "frame"
 PROACTIVE_TOOL_NAMES = ["set_reminder", "list_reminders", "cancel_reminder", "configure_alerts"]
 WATCH_TOOL_NAMES = ["watch_screen"]
 MCP_TOOL_NAMES = ["mcp_status", "confirm_mcp_action", "cancel_mcp_action"]
+PUSH_TOOL_NAMES = ["phone_alerts"]
+JOBS_TOOL_NAMES = ["start_background_job", "manage_background_jobs"]
+WEEKLY_TOOL_NAMES = ["weekly_summary"]
 COMPUTER_USE_TOOL_NAMES = [
     "click_on_screen",
     "move_mouse",
@@ -382,6 +389,8 @@ def create_app(
     context_watcher: ContextWatcher | None = None,
     health_store: HealthStore | None = None,
     focus_session: FocusSession | None = None,
+    push_notifier: PushNotifier | None = None,
+    job_runner: JobRunner | None = None,
 ) -> FastAPI:
     """Build the app. With ``reload_env`` the .env file is re-read on every request,
     so credentials added while the server is running are picked up without a restart.
@@ -393,7 +402,8 @@ def create_app(
     webcam presence detector (PRS-25, tests); ``devices`` replaces ``aparelhos.json`` (tests);
     ``context_watcher`` replaces the watcher of the routines fired by context (tests);
     ``health_store`` replaces ``saude.db`` (SAU-40, tests); ``focus_session`` replaces the focus
-    session and its ``foco.json`` (FOC-47, tests)."""
+    session and its ``foco.json`` (FOC-47, tests); ``push_notifier`` replaces the phone notices (CEL-48,
+    tests) and ``job_runner`` the background jobs and their file (SEG-49, tests)."""
 
     def default_engine(wake_hub: WakeHub) -> ProactiveEngine | None:
         try:
@@ -437,6 +447,11 @@ def create_app(
     def announce_focus(events: list[FocusEvent]) -> None:
         """A troca de bloco vira um aviso do motor (voz com o link aberto) e, quando só o HUD o recebe,
         uma notificação da bandeja. Vários blocos de uma vez (servidor parado): só a última troca."""
+        if weekly_on():
+            # SEM-50: cada bloco de foco que terminou entra nas horas de foco da semana.
+            for event in events:
+                if event.kind in ("rest", "done"):
+                    weekly.record_focus(focus().config["work"])
         spoken = [event for event in events if event.kind in FOCUS_ANNOUNCED]
         if not spoken:
             return
@@ -485,7 +500,37 @@ def create_app(
             engine.start()
         # OLH-35: o vigia de janela é mais um monitor do motor de avisos.
         app.state.screen_watch = attach_screen_watch(engine, settings)
+        if settings is not None and (settings.background_jobs_enabled or settings.weekly_enabled):
+            configure_jobs_model(settings)
+        # CEL-48: os avisos importantes vão ao celular quando você não está no PC.
+        notifier = push_notifier
+        if notifier is None and settings is not None and settings.push_enabled:
+            idle_limit = settings.push_idle_minutes * 60
+            notifier = PushNotifier(settings, away=AwayProbe(presence_reading, lambda: idle_limit))
+        app.state.push = notifier
+        if notifier is not None:
+            notifier.start()
+        if engine is not None:
+            if notifier is not None:
+                engine.listeners.append(notifier.listen)
+            if weekly_on():
+                # SEM-50: os avisos marcantes entram no resumo; na sexta ele mesmo vira um aviso.
+                engine.listeners.append(weekly.listen)
+                if settings is not None and settings.weekly_auto:
+                    engine.monitors.append(weekly.WeeklyMonitor(settings.weekly_time, weekly_build))
+        # SEG-49: as tarefas em segundo plano voltam a rodar depois de um reinício.
+        runner = job_runner
+        if runner is None and settings is not None and settings.background_jobs_enabled:
+            runner = JobRunner()
+        app.state.jobs = runner
+        if runner is not None:
+            runner.notify = deliver_notice
+            runner.start()
         yield
+        if runner is not None:
+            await runner.stop()
+        if notifier is not None:
+            await notifier.stop()
         scheduler_task.cancel()
         context_task.cancel()
         focus_task.cancel()
@@ -572,6 +617,11 @@ def create_app(
         from calendar_tools import reminder_payload, run_reminder_loop
 
         async def on_due(events: list[Any]) -> None:
+            if app.state.push is not None:
+                # CEL-48: a reunião chegando também vai ao celular, se você saiu do PC.
+                way = "speak" if app.state.wake_hub.link_open() else "wake"
+                for event in events:
+                    app.state.push.offer(meeting_notice(reminder_payload(event)), route=way)
             result = app.state.wake_hub.push_reminders([reminder_payload(event) for event in events])
             if result.get("opened_browser"):
                 await asyncio.to_thread(open_browser, app.state.base_url or current_settings().hud_url + "/")
@@ -610,6 +660,9 @@ def create_app(
             + (PROACTIVE_TOOL_NAMES if settings.proactive_enabled else [])
             + (WATCH_TOOL_NAMES if settings.proactive_enabled and settings.pc_control_enabled else [])
             + (MCP_TOOL_NAMES if settings.mcp_enabled else [])
+            + (PUSH_TOOL_NAMES if settings.push_enabled else [])
+            + (JOBS_TOOL_NAMES if settings.background_jobs_enabled else [])
+            + (WEEKLY_TOOL_NAMES if settings.weekly_enabled else [])
         )
         return {
             "version": APP_VERSION,
@@ -639,6 +692,9 @@ def create_app(
             },
             "calendar": _calendar_status(settings),
             "proactive": settings.proactive_enabled,
+            "push": settings.push_enabled,
+            "jobs": settings.background_jobs_enabled,
+            "weekly": settings.weekly_enabled,
             "home": _geocode_home(settings.home_city) if settings.home_city else None,
             "wake_word": {"enabled": settings.wake_word_enabled, "silence_s": settings.wake_silence_seconds},
             "lan": bool(app.state.lan_urls),
@@ -937,6 +993,45 @@ def create_app(
     app.include_router(build_net_router(day_enabled, _require_local))
     # FOC-47: o painel de foco e a ferramenta de voz leem e mandam na mesma sessão.
     app.include_router(build_focus_router(focus, day_enabled, _require_local))
+
+    def weekly_on() -> bool:
+        try:
+            return current_settings().weekly_enabled
+        except SettingsError:
+            return False
+
+    def weekly_build(now: dt.datetime) -> dict[str, Any]:
+        settings = current_settings()
+        return weekly.build_week(now, calendar=settings.calendar_enabled, diary_enabled=settings.diary_enabled, day_enabled=settings.day_enabled)
+
+    weekly_cache = weekly.WeeklyCache(weekly_build)
+
+    def weekly_read(fresh: bool) -> dict[str, Any] | None:
+        """SEM-50: o cartão do HUD e a ferramenta de voz leem o mesmo resumo da semana."""
+        if not weekly_on():
+            return None
+        return weekly_cache.get(dt.datetime.now().astimezone(), fresh)
+
+    app.include_router(weekly.build_weekly_router(weekly_read, _require_local))
+
+    def deliver_notice(item: dict[str, Any]) -> None:
+        """Um aviso que não nasceu num monitor (o fim de uma tarefa em segundo plano): pelo motor, se ligado;
+        sem ele, só o HUD e o celular."""
+        notice = Notice(item["topic"], item["priority"], item["title"], item["message"], id=item["id"])
+        engine = app.state.proactive
+        if engine is not None:
+            engine.dispatch([notice])
+            return
+        app.state.wake_hub.notify({"type": "notice", **notice.to_dict(), "route": "hud", "ts": time.time()})
+        if app.state.push is not None:
+            app.state.push.offer(notice.to_dict(), route="hud")
+        if weekly_on():
+            weekly.record_notices([notice.to_dict()])
+
+    app.state.push = None
+    app.state.jobs = None
+    app.include_router(build_push_router(lambda: app.state.push, _require_local))
+    app.include_router(build_jobs_router(lambda: app.state.jobs, _require_local))
 
     @app.get("/api/system/live")
     def system_live(request: Request) -> dict[str, Any]:

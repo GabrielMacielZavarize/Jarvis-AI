@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import shutil
 from pathlib import Path
+from typing import Any
 
 from backends import build_backend_components
 from settings import SettingsError, load_settings
@@ -12,6 +13,29 @@ from settings import SettingsError, load_settings
 def _print_section(title: str) -> None:
     print(f"\n{title}")
     print("-" * len(title))
+
+
+def print_push(settings: Any) -> None:
+    """CEL-48: canais, o endereço para assinar no app do ntfy e o que falta configurar."""
+    if not settings.push_enabled:
+        print("Avisos no celular (CEL-48): desativados")
+        return
+    from push import PushNotifier
+
+    notifier = PushNotifier(settings)
+    print("Avisos no celular (CEL-48): ativados" + (", pausados por voz" if notifier.paused() else ""))
+    for channel in notifier.channels():
+        if channel["name"] == "ntfy":
+            print(f"- ntfy: assine {channel['detail']} no app do ntfy (o nome do tópico é a senha: não compartilhe)")
+            if settings.push_ntfy_server.startswith("http://"):
+                print("  Aviso: servidor do ntfy sem HTTPS; os avisos passam sem criptografia.")
+            if settings.push_ntfy_topic and len(settings.push_ntfy_topic) < 16:
+                print("  Aviso: tópico curto é fácil de adivinhar. Use 16 caracteres ou mais, ou deixe vazio para o Jarvis gerar.")
+        else:
+            print(f"- Telegram: {channel['detail']}")
+    print(f"Vai ao celular com você longe do PC (presença, tela bloqueada ou {settings.push_idle_minutes:g} min sem teclado e mouse)" + (" e também com você no PC (JARVIS_PUSH_ALWAYS)" if settings.push_always else ""))
+    if not settings.proactive_enabled:
+        print("Aviso: sem JARVIS_PROACTIVE=true só o aviso de reunião e o fim das tarefas em segundo plano chegam ao celular.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -130,6 +154,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Aviso: {problems[-1]}")
         else:
             print("Calibre a sensibilidade com: python wake_word.py --test")
+
+    print_push(settings)
+    print("Tarefas em segundo plano (SEG-49): " + ("ativadas" if settings.background_jobs_enabled else "desativadas"))
+    if settings.weekly_enabled:
+        when = f"sai sozinho na sexta às {settings.weekly_time // 60:02d}:{settings.weekly_time % 60:02d}" if settings.weekly_auto else "só quando pedir"
+        print(f"Resumo da semana (SEM-50): ativado, {when}")
+        if settings.weekly_auto and not settings.proactive_enabled:
+            print("Aviso: o resumo da sexta sai pelos avisos proativos; ligue JARVIS_PROACTIVE=true.")
+    else:
+        print("Resumo da semana (SEM-50): desativado")
 
     if settings.mcp_enabled:
         import asyncio

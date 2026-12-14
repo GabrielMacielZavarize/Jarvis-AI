@@ -84,3 +84,11 @@ foco.json.tmp
 # Aparelhos vistos na rede (REDE-48): MACs e nomes dados por você, cópias e temporários
 rede_aparelhos*.json
 rede_aparelhos.json.tmp
+# Avisos no celular (CEL-48): o tópico do ntfy funciona como senha
+avisos_celular*.json
+avisos_celular.json.tmp
+# Tarefas em segundo plano (SEG-49) e anotações do resumo da semana (SEM-50)
+segundo_plano*.json
+segundo_plano.json.tmp
+semana*.json
+semana.json.tmp

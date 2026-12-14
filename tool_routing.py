@@ -117,8 +117,14 @@ GROUPS: tuple[ToolGroup, ...] = (
     ToolGroup(
         "avisos",
         "Lembretes e avisos",
-        'aviso numa hora marcada ("me lembra às 15h de..."), listar e cancelar lembretes, avisos proativos (bateria, downloads...)',
-        ("set_reminder", "list_reminders", "cancel_reminder", "configure_alerts"),
+        'aviso numa hora marcada ("me lembra às 15h de..."), listar e cancelar lembretes, avisos proativos (bateria, downloads...), avisos no celular (testar, ligar e desligar)',
+        ("set_reminder", "list_reminders", "cancel_reminder", "configure_alerts", "phone_alerts"),
+    ),
+    ToolGroup(
+        "segundo_plano",
+        "Segundo plano",
+        'pedidos longos que avisam no fim: "pesquisa X e me avisa quando terminar", "fica de olho no site Y e me avisa quando voltar", "me avisa quando o download terminar", listar e cancelar essas tarefas',
+        ("start_background_job", "manage_background_jobs"),
     ),
     ToolGroup(
         "diario",
@@ -130,8 +136,8 @@ GROUPS: tuple[ToolGroup, ...] = (
     ToolGroup(
         "dia",
         "Dia a dia",
-        "briefing do dia (\"como está o meu dia?\"), sessão de foco/Pomodoro com blocos e pausas, cotações de moedas, conversão de moedas e de unidades (comprimento, peso, temperatura...), velocidade da internet. As tarefas e notas ficam sempre com você",
-        ("daily_briefing", "focus_session", "get_quotes", "convert_value", "network_speed"),
+        "briefing do dia (\"como está o meu dia?\"), resumo da semana (\"como foi minha semana?\"), sessão de foco/Pomodoro com blocos e pausas, cotações de moedas, conversão de moedas e de unidades (comprimento, peso, temperatura...), velocidade da internet. As tarefas e notas ficam sempre com você",
+        ("daily_briefing", "weekly_summary", "focus_session", "get_quotes", "convert_value", "network_speed"),
     ),
     ToolGroup(
         "olho",

@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import pytest
 
+import background_jobs
 import focus
 import health
 import netcheck
 import netwatch
 import personas
 import proactive
+import push
 import quotes
 import tasks
+import weekly
 
 
 @pytest.fixture(autouse=True)
@@ -40,3 +43,11 @@ def _isolated_day(tmp_path, monkeypatch):
     monkeypatch.setattr(netcheck, "_last_run", 0.0)
     # As cotações ficam um minuto em memória: um teste não pode herdar a do anterior.
     quotes._cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_later(tmp_path, monkeypatch):
+    # CEL-48, SEG-49 e SEM-50: o tópico do ntfy, as tarefas em segundo plano e as anotações da semana.
+    monkeypatch.setattr(push, "PUSH_FILE", tmp_path / "avisos_celular.json")
+    monkeypatch.setattr(background_jobs, "JOBS_FILE", tmp_path / "segundo_plano.json")
+    monkeypatch.setattr(weekly, "WEEKLY_FILE", tmp_path / "semana.json")

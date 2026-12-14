@@ -30,6 +30,9 @@ ALL_FEATURES = {
     "JARVIS_PROACTIVE": "true",
     "JARVIS_PRESENCE": "true",
     "JARVIS_MEMORY_EMBEDDINGS": "false",
+    "JARVIS_PUSH": "true",
+    "JARVIS_BACKGROUND_JOBS": "true",
+    "JARVIS_WEEKLY": "true",
 }
 
 

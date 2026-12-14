@@ -59,6 +59,13 @@ DEFAULT_MCP_TIMEOUT = 8.0
 DEFAULT_MEMORY_EMBEDDING_MODEL = "gemini-embedding-001"
 DEFAULT_MEMORY_MIN_SIMILARITY = 0.6
 DEFAULT_MEMORY_TOP_K = 8
+# Avisos no celular (push.py): servidor do ntfy e quanto tempo sem teclado e mouse conta como "saiu do PC".
+DEFAULT_NTFY_SERVER = "https://ntfy.sh"
+PUSH_CHANNELS = ("ntfy", "telegram")
+DEFAULT_PUSH_IDLE_MINUTES = 10
+NTFY_TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# Resumo da semana (weekly.py): hora em que ele sai sozinho na sexta.
+DEFAULT_WEEKLY_TIME = "17:00"
 
 
 class SettingsError(ValueError):
@@ -272,6 +279,38 @@ def _parse_network_watch(env_map: Mapping[str, str]) -> bool:
     return True
 
 
+def _parse_push_via(raw_value: str | None) -> tuple[str, ...]:
+    """JARVIS_PUSH_VIA: ntfy, telegram ou os dois separados por vírgula (vazio = ntfy)."""
+    channels = _parse_csv(raw_value)
+    unknown = [channel for channel in channels if channel not in PUSH_CHANNELS]
+    if unknown:
+        raise SettingsError(f"Canal desconhecido em JARVIS_PUSH_VIA: {', '.join(unknown)}. Use ntfy, telegram ou os dois.")
+    return channels or ("ntfy",)
+
+
+def _parse_ntfy_server(raw_value: str | None) -> str:
+    server = (_clean_optional(raw_value) or DEFAULT_NTFY_SERVER).rstrip("/")
+    if not re.match(r"^https?://[^/\s]+(/[^\s]*)?$", server, re.IGNORECASE):
+        raise SettingsError(f"Valor inválido em JARVIS_PUSH_NTFY_SERVER: {raw_value!r}. Use algo como https://ntfy.sh.")
+    return server
+
+
+def _parse_ntfy_topic(raw_value: str | None) -> str | None:
+    topic = _clean_optional(raw_value)
+    if topic is not None and not NTFY_TOPIC.match(topic):
+        raise SettingsError("JARVIS_PUSH_NTFY_TOPIC só aceita letras, números, - e _ (até 64). Deixe vazio para o Jarvis gerar um.")
+    return topic
+
+
+def _parse_clock(raw_value: str | None, env_name: str, default: str) -> int:
+    """"17:00", "17h" ou "17h30" em minutos depois da meia-noite."""
+    cleaned = _clean_optional(raw_value) or default
+    match = re.match(r"^\s*(\d{1,2})(?:[:h](\d{2}))?h?\s*$", cleaned, re.IGNORECASE)
+    if not match or int(match.group(1)) > 23 or int(match.group(2) or 0) > 59:
+        raise SettingsError(f"Valor inválido em {env_name}: {raw_value!r}. Use algo como 17:00.")
+    return int(match.group(1)) * 60 + int(match.group(2) or 0)
+
+
 def _is_google_live_model(model_name: str | None) -> bool:
     if not model_name:
         return True
@@ -361,6 +400,23 @@ class Settings:
     briefing_news: str | None = "principais notícias do Brasil hoje"
     # Painel de saúde (SAU-40): histórico local em saude.db.
     health_enabled: bool = True
+    # Avisos no celular (push.py): ntfy e/ou Telegram quando o usuário não está no PC.
+    push_enabled: bool = False
+    push_via: tuple[str, ...] = ("ntfy",)
+    push_ntfy_server: str = DEFAULT_NTFY_SERVER
+    push_ntfy_topic: str | None = None
+    push_ntfy_token: str | None = field(default=None, repr=False)
+    telegram_bot_token: str | None = field(default=None, repr=False)
+    telegram_chat_id: str | None = None
+    push_details: bool = False
+    push_idle_minutes: float = DEFAULT_PUSH_IDLE_MINUTES
+    push_always: bool = False
+    # Tarefas em segundo plano (background_jobs.py): pesquisa, site fora do ar e download.
+    background_jobs_enabled: bool = False
+    # Resumo da semana (weekly.py); com weekly_auto ele sai sozinho na sexta, na hora weekly_time (minutos).
+    weekly_enabled: bool = False
+    weekly_auto: bool = False
+    weekly_time: int = 17 * 60
     allowed_emails: tuple[str, ...] = ()
     gmail_user: str | None = None
     gmail_app_password: str | None = None
@@ -532,6 +588,22 @@ class Settings:
             day_enabled=_parse_bool(env_map.get("JARVIS_ENABLE_DAY"), "JARVIS_ENABLE_DAY", default=True),
             briefing_news=_briefing_news(env_map.get("JARVIS_BRIEFING_NEWS")),
             health_enabled=_parse_bool(env_map.get("JARVIS_HEALTH"), "JARVIS_HEALTH", default=True),
+            push_enabled=_parse_bool(env_map.get("JARVIS_PUSH"), "JARVIS_PUSH", default=False),
+            push_via=_parse_push_via(env_map.get("JARVIS_PUSH_VIA")),
+            push_ntfy_server=_parse_ntfy_server(env_map.get("JARVIS_PUSH_NTFY_SERVER")),
+            push_ntfy_topic=_parse_ntfy_topic(env_map.get("JARVIS_PUSH_NTFY_TOPIC")),
+            push_ntfy_token=_clean_optional(env_map.get("JARVIS_PUSH_NTFY_TOKEN")),
+            telegram_bot_token=_clean_optional(env_map.get("JARVIS_TELEGRAM_BOT_TOKEN")),
+            telegram_chat_id=_clean_optional(env_map.get("JARVIS_TELEGRAM_CHAT_ID")),
+            push_details=_parse_bool(env_map.get("JARVIS_PUSH_DETAILS"), "JARVIS_PUSH_DETAILS", default=False),
+            push_idle_minutes=_parse_number(
+                env_map.get("JARVIS_PUSH_IDLE_MINUTES"), "JARVIS_PUSH_IDLE_MINUTES", DEFAULT_PUSH_IDLE_MINUTES, 1, 240
+            ),
+            push_always=_parse_bool(env_map.get("JARVIS_PUSH_ALWAYS"), "JARVIS_PUSH_ALWAYS", default=False),
+            background_jobs_enabled=_parse_bool(env_map.get("JARVIS_BACKGROUND_JOBS"), "JARVIS_BACKGROUND_JOBS", default=False),
+            weekly_enabled=_parse_bool(env_map.get("JARVIS_WEEKLY"), "JARVIS_WEEKLY", default=False),
+            weekly_auto=_parse_bool(env_map.get("JARVIS_WEEKLY_AUTO"), "JARVIS_WEEKLY_AUTO", default=False),
+            weekly_time=_parse_clock(env_map.get("JARVIS_WEEKLY_TIME"), "JARVIS_WEEKLY_TIME", DEFAULT_WEEKLY_TIME),
             gmail_user=_clean_optional(env_map.get("GMAIL_USER")),
             gmail_app_password=_clean_optional(env_map.get("GMAIL_APP_PASSWORD")),
             livekit_url=_clean_optional(env_map.get("LIVEKIT_URL")),
