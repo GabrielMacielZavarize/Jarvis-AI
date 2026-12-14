@@ -198,6 +198,18 @@ class ResolveTests(unittest.TestCase):
                 entry = describe_tool(tool)
                 self.assertTrue(entry["name"] and entry["description"], f"{group}: {entry}")
                 json.dumps(entry)  # vai como texto para o modelo
+                # Todo parâmetro obrigatório aparece em properties (o "title" do evento sumia junto com os rótulos).
+                parameters = entry.get("parameters", {})
+                for required in parameters.get("required", []):
+                    self.assertIn(required, parameters["properties"], f"{entry['name']}: {required}")
+
+    def test_a_parameter_called_title_is_not_a_pydantic_label(self) -> None:
+        router = self.router
+        tool = next(tool for tool in router.members["agenda"] if tool_name(tool) == "prepare_calendar_event")
+        parameters = describe_tool(tool)["parameters"]
+        self.assertIn("title", parameters["properties"])
+        self.assertEqual(parameters["properties"]["title"]["type"], "string")
+        self.assertNotIn("title", parameters["properties"]["title"])
 
 
 # Ferramentas de grupo de mentira com os nomes das de verdade: registram como foram chamadas.

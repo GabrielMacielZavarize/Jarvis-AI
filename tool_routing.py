@@ -181,9 +181,16 @@ def _key(text: str) -> str:
 
 
 def _without_titles(schema: Any) -> Any:
-    """The JSON schema without pydantic's "title" keys (noise for the model, ~15% of the text)."""
+    """The JSON schema without pydantic's "title" keys (noise for the model, ~15% of the text).
+
+    A parameter called "title" (prepare_calendar_event) is a dict and stays: only the text label goes.
+    """
     if isinstance(schema, dict):
-        return {key: _without_titles(value) for key, value in schema.items() if key != "title"}
+        return {
+            key: _without_titles(value)
+            for key, value in schema.items()
+            if not (key == "title" and isinstance(value, str))
+        }
     if isinstance(schema, list):
         return [_without_titles(item) for item in schema]
     return schema
