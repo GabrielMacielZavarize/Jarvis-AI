@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import shutil
 from pathlib import Path
 
@@ -12,6 +13,35 @@ from settings import SettingsError, load_settings
 def _print_section(title: str) -> None:
     print(f"\n{title}")
     print("-" * len(title))
+
+
+def check_data(folder: Path | None = None) -> tuple[list[str], list[str]]:
+    """Pasta de dados e jarvis.db (docs/dados.md): (linhas para mostrar, problemas). Não cria nada."""
+    import backup
+    import data_dir
+    import store
+
+    folder = folder or data_dir.root()
+    lines = [f"Pasta de dados: {folder}"]
+    problems: list[str] = []
+    if not folder.is_dir():
+        lines.append("Ainda não criada: nasce na primeira execução do Jarvis.")
+    elif not os.access(folder, os.W_OK):
+        problems.append(f"Sem permissão de escrita em {folder}.")
+    db = folder / store.DB_NAME
+    ok, summary = store.integrity(db)
+    lines.append(f"Banco {store.DB_NAME} (PRAGMA integrity_check): {summary}")
+    if not ok:
+        problems.append(f"{db} com problema ({summary}). Restaure um backup: python jarvis.py --restore <arquivo.zip>")
+    elif db.exists():
+        counts = store.counts(db)
+        lines.append("Conteúdo: " + ", ".join(f"{counts.get(table, 0)} {label}" for table, label in store.TABLES.items() if table != "kv"))
+    left = data_dir.leftovers()
+    if left:
+        lines.append(f"Ainda na pasta do projeto (o Jarvis copia na próxima execução): {', '.join(left)}")
+    copies = sorted(backup.backups_dir(folder).glob("*.zip"), key=lambda path: path.stat().st_mtime) if folder.is_dir() else []
+    lines.append(f"Último backup: {copies[-1].name}" if copies else "Nenhum backup ainda: python jarvis.py --backup")
+    return lines, problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -172,6 +202,16 @@ def main(argv: list[str] | None = None) -> int:
         print("Sem essas variáveis, os comandos dev/start/connect não vão subir.")
     else:
         print("LIVEKIT_URL, LIVEKIT_API_KEY e LIVEKIT_API_SECRET estão configuradas.")
+
+    _print_section("Dados")
+    data_lines, data_problems = check_data()
+    for line in data_lines:
+        print(line)
+    if settings.backup_daily:
+        print(f"Backup diário ligado (guarda os últimos {settings.backup_keep}).")
+    for item in data_problems:
+        print(f"ERRO: {item}")
+    problems.extend(data_problems)
 
     _print_section("HUD holográfico")
     web_dir = Path(__file__).resolve().parent / "web"

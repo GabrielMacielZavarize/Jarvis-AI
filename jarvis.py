@@ -7,6 +7,8 @@ Uso:
     python jarvis.py --port 8080 --no-browser
     python jarvis.py --lan           # também atende o celular em https://<ip-do-pc>:8000 (LAN-26)
     pythonw jarvis.py --tray         # ícone na bandeja do Windows, sem console e com logs em logs/ (BAN-41)
+    python jarvis.py --backup [arquivo.zip]   # backup da pasta de dados (docs/dados.md)
+    python jarvis.py --restore arquivo.zip    # restaura um backup (pede confirmação)
 
 Com JARVIS_WAKE_WORD=true também sobe o detector local da palavra "Jarvis" (wake_word.py).
 """
@@ -190,7 +192,19 @@ def main() -> int:
         action="store_true",
         help="Ícone na bandeja do Windows, com os logs em logs/jarvis.log (ou JARVIS_TRAY=true).",
     )
+    parser.add_argument(
+        "--backup",
+        nargs="?",
+        const="",
+        metavar="ARQUIVO",
+        help="Gera um .zip com a pasta de dados (padrão: backups/ dentro dela) e sai.",
+    )
+    parser.add_argument("--restore", metavar="ARQUIVO", help="Restaura um backup .zip na pasta de dados e sai.")
+    parser.add_argument("--yes", action="store_true", help="Com --restore, não pergunta antes de restaurar.")
     args = parser.parse_args()
+
+    if args.backup is not None or args.restore:
+        return _data_command(args)
 
     tray_on = tray.wanted(args.tray)
     if tray_on or sys.stdout is None:
@@ -279,6 +293,30 @@ def main() -> int:
     if controller is not None and controller.restart_requested:
         print("[BANDEJA] Reiniciando o Jarvis...")
         tray.relaunch()
+    return 0
+
+
+def _data_command(args: argparse.Namespace) -> int:
+    """--backup e --restore: mexem só na pasta de dados e saem."""
+    import backup
+
+    try:
+        if args.backup is not None:
+            data_dir.migrate_all()
+            created = backup.create_backup(Path(args.backup) if args.backup else None)
+            print(f"[BACKUP] Pasta de dados {data_dir.root()} guardada em {created}")
+            return 0
+        if not _port_is_free(args.host, args.port):
+            print(f"[BACKUP] O Jarvis parece aberto (porta {args.port} em uso). Feche-o antes de restaurar.")
+            return 1
+        confirm = (lambda question: True) if args.yes else backup.ask_in_terminal
+        before = backup.restore_backup(Path(args.restore), confirm=confirm)
+    except backup.BackupError as exc:
+        print(f"[BACKUP] {exc}")
+        return 1
+    print(f"[BACKUP] Backup restaurado em {data_dir.root()}.")
+    if before is not None:
+        print(f"[BACKUP] O que havia antes ficou em {before}")
     return 0
 
 

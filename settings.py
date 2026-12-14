@@ -59,6 +59,7 @@ DEFAULT_MCP_TIMEOUT = 8.0
 DEFAULT_MEMORY_EMBEDDING_MODEL = "gemini-embedding-001"
 DEFAULT_MEMORY_MIN_SIMILARITY = 0.6
 DEFAULT_MEMORY_TOP_K = 8
+DEFAULT_BACKUP_KEEP = 7
 
 
 class SettingsError(ValueError):
@@ -361,6 +362,9 @@ class Settings:
     briefing_news: str | None = "principais notícias do Brasil hoje"
     # Painel de saúde (SAU-40): histórico local em saude.db.
     health_enabled: bool = True
+    # Backup automático diário da pasta de dados (docs/dados.md), guardando os últimos ``backup_keep``.
+    backup_daily: bool = False
+    backup_keep: int = DEFAULT_BACKUP_KEEP
     allowed_emails: tuple[str, ...] = ()
     gmail_user: str | None = None
     gmail_app_password: str | None = None
@@ -532,6 +536,8 @@ class Settings:
             day_enabled=_parse_bool(env_map.get("JARVIS_ENABLE_DAY"), "JARVIS_ENABLE_DAY", default=True),
             briefing_news=_briefing_news(env_map.get("JARVIS_BRIEFING_NEWS")),
             health_enabled=_parse_bool(env_map.get("JARVIS_HEALTH"), "JARVIS_HEALTH", default=True),
+            backup_daily=_parse_bool(env_map.get("JARVIS_BACKUP_DAILY"), "JARVIS_BACKUP_DAILY", default=False),
+            backup_keep=int(_parse_number(env_map.get("JARVIS_BACKUP_KEEP"), "JARVIS_BACKUP_KEEP", DEFAULT_BACKUP_KEEP, 1, 90)),
             gmail_user=_clean_optional(env_map.get("GMAIL_USER")),
             gmail_app_password=_clean_optional(env_map.get("GMAIL_APP_PASSWORD")),
             livekit_url=_clean_optional(env_map.get("LIVEKIT_URL")),

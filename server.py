@@ -30,6 +30,7 @@ from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import backup
 import camera
 import gesture_mapping
 from gesture_engine import CALIBRATION_FILE as GESTURE_CALIBRATION_FILE
@@ -477,6 +478,8 @@ def create_app(
         reminders = asyncio.create_task(_calendar_reminders()) if calendar_reminders else None
         # FOC-47: a sessão de foco conta aqui, com o HUD aberto ou não.
         focus_task = asyncio.create_task(focus().run(focus_present, announce_focus, day_enabled))
+        # Backup diário da pasta de dados (JARVIS_BACKUP_DAILY, docs/dados.md).
+        backup_task = asyncio.create_task(backup.run_daily(backup_wanted))
         engine = (proactive or default_engine)(app.state.wake_hub)
         app.state.proactive = engine
         if engine is not None:
@@ -489,6 +492,7 @@ def create_app(
         scheduler_task.cancel()
         context_task.cancel()
         focus_task.cancel()
+        backup_task.cancel()
         if reminders is not None:
             reminders.cancel()
         if engine is not None:
@@ -914,6 +918,13 @@ def create_app(
             return current_settings().day_enabled
         except SettingsError:
             return False
+
+    def backup_wanted() -> tuple[bool, int]:
+        try:
+            settings = current_settings()
+        except SettingsError:
+            return False, backup.DEFAULT_KEEP
+        return settings.backup_daily, settings.backup_keep
 
     def briefing_data() -> dict[str, Any]:
         """BRF-46: o painel Briefing do HUD e a ferramenta de voz leem o mesmo resumo do dia."""
