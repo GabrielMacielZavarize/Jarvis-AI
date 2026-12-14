@@ -29,7 +29,6 @@ import argparse
 import asyncio
 import datetime as dt
 import hashlib
-import json
 import logging
 import os
 import sys
@@ -45,6 +44,7 @@ from typing import Any, Literal, Protocol
 import numpy as np
 from livekit.agents import RunContext, function_tool
 
+import secure_file
 from camera import CameraError
 from data_dir import data_file
 
@@ -287,19 +287,21 @@ class OwnerProfile:
             "threshold": self.threshold,
             "embeddings": np.round(self.embeddings, 5).tolist(),
         }
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data), encoding="utf-8")
-        temporary.replace(path)
+        # Biometria: criptografada com o DPAPI no Windows; fora dele, cofre do sistema ou arquivo 0600.
+        secure_file.write_json(path, data)
 
     @classmethod
     def load(cls, path: Path = PROFILE_PATH) -> OwnerProfile | None:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = secure_file.read_json(path)
             embeddings = np.asarray(data["embeddings"], dtype=np.float32)
             threshold = float(data.get("threshold", MATCH_THRESHOLD))
         except FileNotFoundError:
             return None
-        except (OSError, ValueError, KeyError, TypeError):
+        except secure_file.SecretError as exc:
+            logger.warning("Cadastro do rosto não abre aqui (%s); refaça com python presence.py --enroll.", exc)
+            return None
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             logger.warning("Cadastro do rosto ilegível em %s; refaça com python presence.py --enroll.", path.name)
             return None
         if data.get("model") != "sface-2021dec" or embeddings.ndim != 2 or embeddings.shape[1] != 128:
@@ -1021,7 +1023,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.forget:
         if PROFILE_PATH.exists():
-            PROFILE_PATH.unlink()
+            secure_file.delete(PROFILE_PATH)
             print(f"Cadastro apagado ({PROFILE_PATH.name}). A presença volta a aceitar qualquer rosto.")
         else:
             print("Não havia rosto cadastrado.")
