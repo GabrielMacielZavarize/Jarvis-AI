@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import os
+import sqlite3
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -15,6 +18,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 import proactive
+import store
 import tasks
 from proactive import (
     Battery,
@@ -244,9 +248,11 @@ class ReminderFileTests(FileTestCase):
         add_reminder("Ligar pro contador", at(20, 10), now=MONDAY)
         add_reminder("Tirar a roupa da máquina", at(19, 16), now=MONDAY)
 
-        # Outro processo (ou o Jarvis reiniciado) lê o mesmo arquivo.
-        stored = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertEqual([item["text"] for item in stored["reminders"]], ["Tirar a roupa da máquina", "Ligar pro contador"])
+        # Outro processo (ou o Jarvis reiniciado) lê o mesmo banco.
+        with contextlib.closing(sqlite3.connect(store.db_for(self.path))) as conn:
+            stored = [row[0] for row in conn.execute("SELECT text FROM reminders ORDER BY due_at")]
+        self.assertEqual(stored, ["Tirar a roupa da máquina", "Ligar pro contador"])
+        self.assertFalse(self.path.exists())
         self.assertEqual(pop_due_reminders(at(19, 15)), [])
         due = pop_due_reminders(at(19, 16, 1))
         self.assertEqual([item["text"] for item in due], ["Tirar a roupa da máquina"])
@@ -269,18 +275,43 @@ class ReminderFileTests(FileTestCase):
         self.assertEqual(len(list(self.folder.glob("lembretes.corrompido-*.json"))), 1)
         self.assertEqual(len(load_state()["reminders"]), 1)
 
-    def test_stale_lock_from_a_dead_process_is_taken_over(self) -> None:
-        lock = self.path.with_name("lembretes.json.lock")
-        lock.write_text("")
-        old = time.time() - 60
-        os.utime(lock, (old, old))
-        add_reminder("Ligar pro contador", at(20, 10), now=MONDAY)
-        self.assertFalse(lock.exists())
+    def test_two_writers_at_once_lose_nothing(self) -> None:
+        # O agente (lembretes por voz) e o servidor (fila do foco, silêncio) gravam ao mesmo tempo, cada um
+        # com a sua conexão: sem arquivo .lock, nenhuma gravação apaga a do outro.
+        errors: list[BaseException] = []
 
-    def test_busy_lock_gives_up(self) -> None:
-        self.path.with_name("lembretes.json.lock").write_text("")
-        with patch("proactive.LOCK_WAIT_S", 0.1), self.assertRaises(TimeoutError):
-            add_reminder("Ligar pro contador", at(20, 10), now=MONDAY)
+        def writer(offset: int) -> None:
+            try:
+                for index in range(15):
+                    add_reminder(f"Lembrete {offset + index}", at(20, 10) + dt.timedelta(minutes=offset + index), now=MONDAY)
+                    proactive.set_muted(["battery"], None)
+            except BaseException as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=writer, args=(offset,)) for offset in (0, 100)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(load_state()["reminders"]), 30)
+        self.assertFalse(self.path.with_name("lembretes.json.lock").exists())
+
+    def test_the_old_file_is_imported_once_and_kept_as_a_copy(self) -> None:
+        self.path.write_text(json.dumps({
+            "reminders": [{"id": "r1", "text": "Pagar a luz", "due_at": "2026-10-20T10:00:00-03:00"}, "lixo"],
+            "muted": {"battery": None},
+            "quiet_hours": "22:00-07:00",
+            "held": [{"arrived_at": "2026-10-19T14:00:00-03:00", "notice": {"id": "n1", "topic": "downloads", "priority": "normal", "title": "Download", "message": "a.pdf"}}],
+        }), encoding="utf-8")
+        state = load_state()
+        self.assertEqual([item["text"] for item in state["reminders"]], ["Pagar a luz"])
+        self.assertEqual((state["muted"], state["quiet_hours"]), ({"battery": None}, "22:00-07:00"))
+        self.assertEqual([entry["notice"]["id"] for entry in state["held"]], ["n1"])
+        self.assertFalse(self.path.exists())
+        self.assertTrue(self.path.with_name("lembretes.json.importado").exists())
+        add_reminder("Ligar pro contador", at(20, 11), now=MONDAY)
+        self.assertEqual(len(load_state()["reminders"]), 2)
 
     def test_matching_by_words_id_or_next(self) -> None:
         first = add_reminder("Ligar pro contador", at(20, 10), now=MONDAY)

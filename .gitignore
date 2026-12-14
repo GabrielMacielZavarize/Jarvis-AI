@@ -88,3 +88,10 @@ rede_aparelhos.json.tmp
 # Pasta de dados (docs/dados.md): o que sobrou na pasta do projeto depois da migração para a pasta nova
 *.migrado
 *.migrado/
+# Banco dos dados pessoais (docs/dados.md), caso JARVIS_DATA_DIR aponte para a pasta do projeto, e as
+# cópias dos JSON antigos que ele importou
+jarvis.db
+jarvis.db-wal
+jarvis.db-shm
+*.importado
+*.importado-*

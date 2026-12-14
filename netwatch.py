@@ -17,12 +17,14 @@ import contextlib
 import datetime as dt
 import json
 import logging
-import os
 import re
+import sqlite3
 import subprocess
 import threading
 from pathlib import Path
 from typing import Any, Callable, Iterator
+
+import store
 from data_dir import data_file
 
 logger = logging.getLogger("jarvis-netwatch")
@@ -87,17 +89,11 @@ def _valid_device(mac: str, item: Any) -> dict[str, Any] | None:
     }
 
 
-def _read(path: Path) -> tuple[dict[str, Any], bool]:
+def _parse(raw: Any) -> dict[str, Any] | None:
+    """O estado a partir do formato JSON (o ``rede_aparelhos.json`` antigo), só com o que é válido."""
     state = _empty()
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return state, True
-    except (OSError, ValueError):
-        logger.warning("Não consegui ler %s; ele será guardado como cópia antes de gravar.", path.name)
-        return state, False
     if not isinstance(raw, dict):
-        return state, False
+        return None
     for key in ("learning_until", "private_notice_at"):
         value = raw.get(key)
         if isinstance(value, str):
@@ -110,33 +106,54 @@ def _read(path: Path) -> tuple[dict[str, Any], bool]:
             device = _valid_device(str(mac).lower(), item)
             if device:
                 state["devices"][device["mac"]] = device
-    return state, True
+    return state
 
 
-def _write(path: Path, state: dict[str, Any], readable: bool) -> None:
-    if not readable and path.exists():
-        backup = path.with_name(f"{path.stem}.corrompido-{int(dt.datetime.now().timestamp())}{path.suffix}")
-        os.replace(path, backup)
-        logger.warning("%s estava ilegível e foi guardado em %s.", path.name, backup.name)
-    temp = path.with_name(f"{path.name}.tmp")
-    temp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp, path)
+DEVICE_FIELDS = ("ip", "name", "known", "notified", "origin", "first_seen", "last_seen")
+
+
+def _read(conn: sqlite3.Connection) -> dict[str, Any]:
+    raw: dict[str, Any] = {key: store.get_value(conn, f"netwatch.{key}") for key in ("learning_until", "private_notice_at")}
+    raw["devices"] = {row["mac"]: {**dict(row), "known": bool(row["known"]), "notified": bool(row["notified"])} for row in conn.execute("SELECT * FROM network_devices")}
+    return _parse(raw) or _empty()
+
+
+def _write(conn: sqlite3.Connection, state: dict[str, Any]) -> None:
+    conn.execute("DELETE FROM network_devices")
+    conn.executemany(
+        f"INSERT INTO network_devices (mac, {', '.join(DEVICE_FIELDS)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [(mac, *(int(device[key]) if isinstance(device[key], bool) else device[key] for key in DEVICE_FIELDS)) for mac, device in state["devices"].items()],
+    )
+    for key in ("learning_until", "private_notice_at"):
+        store.set_value(conn, f"netwatch.{key}", state[key])
+
+
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """O ``rede_aparelhos.json`` antigo: aparelhos que o banco ainda não tem entram; os horários do arquivo valem."""
+    imported = _parse(raw)
+    if imported is None:
+        return False
+    state = _read(conn)
+    state["devices"] = {**imported["devices"], **state["devices"]}
+    for key in ("learning_until", "private_notice_at"):
+        state[key] = imported[key] or state[key]
+    _write(conn, state)
+    return True
 
 
 @contextlib.contextmanager
 def _editing(path: Path | None) -> Iterator[dict[str, Any]]:
-    target = path or DEVICES_FILE
-    with _LOCK:
-        state, readable = _read(target)
+    with _LOCK, store.legacy_session(path or DEVICES_FILE, _import_json, write=True) as conn:
+        state = _read(conn)
         before = json.dumps(state, sort_keys=True)
         yield state
         if json.dumps(state, sort_keys=True) != before:
-            _write(target, state, readable)
+            _write(conn, state)
 
 
 def load(path: Path | None = None) -> dict[str, Any]:
-    with _LOCK:
-        return _read(path or DEVICES_FILE)[0]
+    with _LOCK, store.legacy_session(path or DEVICES_FILE, _import_json) as conn:
+        return _read(conn)
 
 
 # ───────────────────────── o que o monitor faz ─────────────────────────
