@@ -29,11 +29,12 @@ from livekit.agents import RunContext, function_tool
 from pydantic import BaseModel, Field
 
 from hud import show_card, tool_status
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-tasks")
 
 PROTOCOL = "TAR-43"
-TASKS_FILE = Path(__file__).resolve().parent / "tarefas.json"
+TASKS_FILE = data_file("tarefas.json")
 MAX_TEXT = 200
 MAX_ITEMS = 300
 # Feitas há mais tempo que isto saem do arquivo na próxima gravação.

@@ -46,11 +46,12 @@ import numpy as np
 from livekit.agents import RunContext, function_tool
 
 from camera import CameraError
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-presence")
 
 ROOT = Path(__file__).resolve().parent
-PROFILE_PATH = ROOT / "presenca_rosto.json"
+PROFILE_PATH = data_file("presenca_rosto.json")
 MODELS = ROOT / ".cache" / "models"
 DETECTOR_MODEL = (
     "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/"

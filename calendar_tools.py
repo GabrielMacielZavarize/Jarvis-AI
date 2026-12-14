@@ -40,14 +40,15 @@ from confirmation import (
     wait_for_user_confirmation,
 )
 from hud import show_card, tool_status
+from data_dir import config_file, data_file
 
 logger = logging.getLogger("jarvis-calendar")
 
 ROOT = Path(__file__).resolve().parent
 # Baixado do Google Cloud (ID do cliente OAuth do tipo "App para computador").
-CREDENTIALS_FILE = ROOT / "google_credentials.json"
+CREDENTIALS_FILE = config_file("google_credentials.json")
 # Criado pelo --login; renova sozinho. Apague (ou --logout) para desconectar.
-TOKEN_FILE = ROOT / "google_token.json"
+TOKEN_FILE = data_file("google_token.json")
 SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
 CALENDAR_ID = "primary"
 TZ_NAME = "America/Sao_Paulo"

@@ -37,6 +37,7 @@ from livekit.agents import RunContext, function_tool
 
 import memory
 from confirmation import session_state, speech_tokens
+from data_dir import data_file
 from hud import show_card, tool_status
 from memory import (
     EMBEDDINGS,
@@ -55,7 +56,7 @@ from memory import (
 logger = logging.getLogger("jarvis-diario")
 
 PROTOCOL = "DIA-36"
-DIARY_FILE = Path(__file__).resolve().parent / "diario.json"
+DIARY_FILE = data_file("diario.json")
 DIARY_RPC_METHOD = "jarvis.diary"
 DEFAULT_MODEL = "gemini-3.8-flash"
 SKIP_KEY = "diary_skip"

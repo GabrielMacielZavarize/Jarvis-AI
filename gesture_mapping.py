@@ -20,10 +20,11 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-gestures")
 
-GESTURES_FILE = Path(__file__).resolve().parent / "gestos.json"
+GESTURES_FILE = data_file("gestos.json")
 
 
 class MappingError(Exception):

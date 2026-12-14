@@ -1,20 +1,46 @@
 """Nenhum teste grava no saude.db real nem manda eventos de saúde ao servidor do PC, nenhum
 depende da persona que o dono escolheu no HUD (persona.json) e nenhum lê ou escreve as tarefas e
 o histórico de rede, a sessão de foco (foco.json), os lembretes (lembretes.json) nem os aparelhos da
-rede (rede_aparelhos.json) de verdade."""
+rede (rede_aparelhos.json) de verdade.
+
+A pasta de dados (``JARVIS_DATA_DIR``) aponta para uma pasta temporária antes de qualquer módulo do
+Jarvis ser importado, e a migração da pasta do projeto fica desligada: nenhum teste grava na pasta real
+do usuário nem renomeia os arquivos de quem roda os testes na própria máquina."""
 
 from __future__ import annotations
 
-import pytest
+import os
+import tempfile
 
-import focus
-import health
-import netcheck
-import netwatch
-import personas
-import proactive
-import quotes
-import tasks
+_SESSION_DATA = tempfile.mkdtemp(prefix="jarvis-dados-testes-")
+os.environ["JARVIS_DATA_DIR"] = _SESSION_DATA
+
+import data_dir  # noqa: E402
+
+data_dir.LEGACY_DIR = None
+
+import pytest  # noqa: E402
+
+import diary  # noqa: E402
+import focus  # noqa: E402
+import health  # noqa: E402
+import memory  # noqa: E402
+import netcheck  # noqa: E402
+import netwatch  # noqa: E402
+import personas  # noqa: E402
+import proactive  # noqa: E402
+import quotes  # noqa: E402
+import tasks  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _isolated_data_dir(tmp_path, monkeypatch):
+    """Quem resolve a pasta na hora (backup, doctor, banco) cai numa pasta só deste teste."""
+    monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "dados"))
+    monkeypatch.setattr(data_dir, "LEGACY_DIR", None)
+    monkeypatch.setattr(memory, "MEMORY_FILE", tmp_path / "memoria.json")
+    monkeypatch.setattr(memory, "VECTORS_FILE", tmp_path / "memoria_vetores.json")
+    monkeypatch.setattr(diary, "DIARY_FILE", tmp_path / "diario.json")
 
 
 @pytest.fixture(autouse=True)

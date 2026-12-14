@@ -33,10 +33,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from data_dir import data_file
 
 ROOT = Path(__file__).resolve().parent
-DEVICES_FILE = ROOT / "aparelhos.json"
-TLS_DIR = ROOT / ".jarvis-tls"
+DEVICES_FILE = data_file("aparelhos.json")
+TLS_DIR = data_file(".jarvis-tls")
 COOKIE_NAME = "jarvis_aparelho"
 # Chrome limita cookies a 400 dias.
 COOKIE_MAX_AGE_S = 400 * 24 * 3600

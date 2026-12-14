@@ -44,10 +44,11 @@ from confirmation import (
     wait_for_user_confirmation,
 )
 from hud import show_card, tool_status
+from data_dir import config_file
 
 logger = logging.getLogger("jarvis-mcp")
 
-MCP_FILE = Path(__file__).resolve().parent / "mcp.json"
+MCP_FILE = config_file("mcp.json")
 PROTOCOL = "MCP-32"
 PENDING_MCP_KEY = "pending_mcp"
 DEFAULT_TIMEOUT_S = 8.0

@@ -28,11 +28,12 @@ from fastapi import APIRouter, HTTPException, Request
 from livekit.agents import RunContext, function_tool
 
 from hud import net_activity, show_card, tool_status
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-netcheck")
 
 PROTOCOL = "RED-45"
-HISTORY_FILE = Path(__file__).resolve().parent / "rede.json"
+HISTORY_FILE = data_file("rede.json")
 MAX_HISTORY = 60
 PING_TARGETS = (("1.1.1.1", 443), ("8.8.8.8", 443))
 PING_ROUNDS = 3

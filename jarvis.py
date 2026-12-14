@@ -24,6 +24,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
+import data_dir
 import tray
 from settings import SettingsError, load_settings
 
@@ -202,6 +203,10 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     _print_banner()
+    moved = data_dir.migrate_all()
+    print(f"[DADOS] Pasta de dados: {data_dir.root()}")
+    if moved:
+        print(f"[DADOS] Copiados da pasta do projeto (os originais viraram .migrado): {', '.join(moved)}")
     if not _port_is_free(args.host, args.port):
         print(
             f"[HUD] A porta {args.port} já está em uso — provavelmente outro Jarvis ou servidor "

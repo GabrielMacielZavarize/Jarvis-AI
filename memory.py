@@ -47,11 +47,12 @@ from confirmation import CONFIRMATION_POLL_SECONDS, CONFIRMATION_WAIT_SECONDS, N
 from health import report as report_health
 from hud import show_card, tool_status
 from settings import DEFAULT_MEMORY_EMBEDDING_MODEL, DEFAULT_MEMORY_MIN_SIMILARITY, DEFAULT_MEMORY_TOP_K
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-memory")
 
-MEMORY_FILE = Path(__file__).resolve().parent / "memoria.json"
-VECTORS_FILE = Path(__file__).resolve().parent / "memoria_vetores.json"
+MEMORY_FILE = data_file("memoria.json")
+VECTORS_FILE = data_file("memoria_vetores.json")
 MEMORY_RPC_METHOD = "jarvis.memory"
 
 MAX_FACT_CHARS = 280

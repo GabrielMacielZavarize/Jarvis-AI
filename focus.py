@@ -33,10 +33,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-focus")
 
-FOCUS_FILE = Path(__file__).resolve().parent / "foco.json"
+FOCUS_FILE = data_file("foco.json")
 API_PATH = "/api/focus"
 
 DEFAULT_CONFIG = {"work": 25, "rest": 5, "cycles": 4}

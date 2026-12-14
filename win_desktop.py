@@ -25,9 +25,10 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import psutil
+from data_dir import data_file
 
 IS_WINDOWS = sys.platform == "win32"
-SCREENS_FILE = Path(__file__).resolve().parent / "telas.json"
+SCREENS_FILE = data_file("telas.json")
 
 SW_SHOWNORMAL = 1
 SW_SHOWMINIMIZED = 2

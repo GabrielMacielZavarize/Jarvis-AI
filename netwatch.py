@@ -23,10 +23,11 @@ import subprocess
 import threading
 from pathlib import Path
 from typing import Any, Callable, Iterator
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-netwatch")
 
-DEVICES_FILE = Path(__file__).resolve().parent / "rede_aparelhos.json"
+DEVICES_FILE = data_file("rede_aparelhos.json")
 API_PREFIX = "/api/osint/network"
 
 # Na primeira vez a tabela ARP do PC ainda está incompleta (só tem quem ele falou há pouco), então

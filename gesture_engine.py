@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from data_dir import data_file
 
 WRIST = 0
 THUMB = (1, 2, 3, 4)
@@ -55,7 +56,7 @@ INDEX_MCP = 5
 MIDDLE_MCP = 9
 PALM_POINTS = (0, 5, 9, 13, 17)
 DIRECTIONS = ("up", "down", "left", "right")
-CALIBRATION_FILE = Path(__file__).resolve().parent / "gestos_calibracao.json"
+CALIBRATION_FILE = data_file("gestos_calibracao.json")
 CALIBRATION_VERSION = 1
 
 logger = logging.getLogger("jarvis-gestures")

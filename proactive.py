@@ -52,10 +52,11 @@ import tasks as tasks_module
 from confirmation import strip_accents
 from hud import show_card, tool_status
 from settings import Settings, parse_clock_range
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-proactive")
 
-REMINDERS_FILE = Path(__file__).resolve().parent / "lembretes.json"
+REMINDERS_FILE = data_file("lembretes.json")
 API_PREFIX = "/api/proactive"
 
 Priority = Literal["low", "normal", "high", "critical"]
