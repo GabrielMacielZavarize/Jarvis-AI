@@ -30,6 +30,7 @@ from jarvis.gestures.gesture_actions import (
 from jarvis.gestures.gesture_engine import Command, GestureMachine, OneEuroFilter, Pose, State, classify
 from jarvis.gestures.gesture_overlay import OverlayView, premultiplied_bgra, render, render_reticle
 from jarvis.gestures.gestures import GestureEngine, GestureService, voice_action
+from partes import PC_CONTROL, in_all
 from hand_fixtures import FPS, POSES, absent, end_of, hold, make_hand, move
 from jarvis.core.settings import load_settings
 from test_tools import FakeRunContext
@@ -578,7 +579,7 @@ class ActionsTests(unittest.TestCase):
         patches = {
             "jarvis.pc.win_desktop.monitors": patch("jarvis.pc.win_desktop.monitors", return_value=SCREENS),
             "exists": patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
-            "remember": patch("jarvis.pc.pc_control._remember_position"),
+            "remember": in_all(PC_CONTROL, "_remember_position"),
         }
         self.mocks = {name: p.start() for name, p in patches.items()}
         for p in patches.values():
@@ -679,7 +680,7 @@ class ActionsTests(unittest.TestCase):
             9: [pc_control.SavedPosition(placement, 3), pc_control.SavedPosition(placement, 2)],
         }
         with (
-            patch.object(pc_control, "MEMORY", memory),
+            in_all(PC_CONTROL, "MEMORY", memory),
             patch("jarvis.pc.win_desktop.restore_placement") as restore,
             patch("jarvis.pc.win_desktop.window_title", return_value="Spotify"),
         ):

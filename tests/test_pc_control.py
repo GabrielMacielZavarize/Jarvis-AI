@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from jarvis.pc import pc_control
+from jarvis.pc import pc_base, pc_control, tabs
 import tempfile
 from pathlib import Path
 
@@ -48,6 +48,7 @@ from jarvis.pc.pc_control import (
 )
 from jarvis.core.prompts import AGENT_INSTRUCTION
 
+from partes import PC_CONTROL, in_all
 from test_tools import FakeResponse, FakeRunContext
 
 _GUARDS: list[Any] = []
@@ -63,9 +64,9 @@ def setUpModule() -> None:
         "jarvis.pc.win_desktop.restore_placement",
         "jarvis.pc.win_desktop.show_window",
         "jarvis.pc.win_desktop.close_window",
-        "jarvis.pc.pc_control.os.startfile",
-        "jarvis.pc.pc_control.subprocess.Popen",
-        "jarvis.pc.pc_control.subprocess.run",
+        "jarvis.pc.browser.os.startfile",
+        "jarvis.pc.pc_base.subprocess.Popen",
+        "jarvis.pc.pc_base.subprocess.run",
         "jarvis.pc.pc_control.webbrowser.open",
         "pyautogui.hotkey",
         "pyautogui.press",
@@ -118,9 +119,9 @@ class DesktopCase(unittest.TestCase):
         self.running = Sequence(set())
         self.mock: dict[str, Any] = {}
         patches = {
-            "windows_os": patch.object(pc_control, "IS_WINDOWS", True),
-            "memory": patch.object(pc_control, "MEMORY", pc_control.WindowMemory()),
-            "sleep": patch("jarvis.pc.pc_control.time.sleep"),
+            "windows_os": in_all(PC_CONTROL, "IS_WINDOWS", True),
+            "memory": in_all(PC_CONTROL, "MEMORY", pc_control.WindowMemory()),
+            "sleep": patch("jarvis.pc.pc_base.time.sleep"),
             "windows": patch("jarvis.pc.pc_control.win_desktop.windows", side_effect=lambda: list(self.desktop())),
             "monitors": patch("jarvis.pc.pc_control.win_desktop.monitors", return_value=SCREENS),
             "title": patch("jarvis.pc.pc_control.win_desktop.window_title", side_effect=lambda hwnd: self.titles[hwnd]()),
@@ -130,12 +131,12 @@ class DesktopCase(unittest.TestCase):
             "restore": patch("jarvis.pc.pc_control.win_desktop.restore_placement", side_effect=self.fake_restore),
             "front": patch("jarvis.pc.pc_control.win_desktop.bring_to_front", return_value=True),
             "show": patch("jarvis.pc.pc_control.win_desktop.show_window"),
-            "startfile": patch("jarvis.pc.pc_control.os.startfile", create=True),
-            "popen": patch("jarvis.pc.pc_control.subprocess.Popen"),
+            "startfile": patch("jarvis.pc.browser.os.startfile", create=True),
+            "popen": patch("jarvis.pc.pc_base.subprocess.Popen"),
             "browser": patch("jarvis.pc.pc_control.webbrowser.open"),
-            "default_browser": patch("jarvis.pc.pc_control.default_browser", return_value=EDGE),
-            "running": patch("jarvis.pc.pc_control._running_processes", side_effect=lambda: set(self.running())),
-            "ancestors": patch("jarvis.pc.pc_control._jarvis_ancestor_names", return_value=set()),
+            "default_browser": patch("jarvis.pc.browser.default_browser", return_value=EDGE),
+            "running": patch("jarvis.pc.apps._running_processes", side_effect=lambda: set(self.running())),
+            "ancestors": in_all(PC_CONTROL, "_jarvis_ancestor_names", return_value=set()),
         }
         for key, patcher in patches.items():
             self.mock[key] = patcher.start()
@@ -187,30 +188,30 @@ class AppMatchingTests(unittest.TestCase):
         self.assertEqual(best_match("spotfy", names), "Spotify")
         self.assertIsNone(best_match("photoshop", names))
 
-    @patch.object(pc_control, "IS_WINDOWS", True)
+    @in_all(PC_CONTROL, "IS_WINDOWS", True)
     def test_launch_refuses_uninstallers(self) -> None:
         with self.assertRaises(PCControlError):
             launch_app("uninstall chrome")
 
 
 class CloseAppTests(unittest.TestCase):
-    @patch("jarvis.pc.pc_control.hud_browser_processes", return_value=set())
-    @patch("jarvis.pc.pc_control.find_processes", return_value=["explorer.exe"])
+    @patch("jarvis.pc.apps.hud_browser_processes", return_value=set())
+    @patch("jarvis.pc.apps.find_processes", return_value=["explorer.exe"])
     def test_system_processes_are_protected(self, _find, _hud) -> None:
         with self.assertRaises(PCControlError) as ctx:
             close_app_processes("explorer")
         self.assertIn("sistema", str(ctx.exception))
 
-    @patch("jarvis.pc.pc_control._jarvis_ancestor_names", return_value={"windowsterminal.exe", "python.exe"})
-    @patch("jarvis.pc.pc_control.hud_browser_processes", return_value=set())
-    @patch("jarvis.pc.pc_control.find_processes", return_value=["windowsterminal.exe"])
+    @patch("jarvis.pc.apps._jarvis_ancestor_names", return_value={"windowsterminal.exe", "python.exe"})
+    @patch("jarvis.pc.apps.hud_browser_processes", return_value=set())
+    @patch("jarvis.pc.apps.find_processes", return_value=["windowsterminal.exe"])
     def test_processes_hosting_jarvis_are_protected(self, _find, _hud, _ancestors) -> None:
         with self.assertRaises(PCControlError):
             close_app_processes("terminal")
 
-    @patch("jarvis.pc.pc_control._jarvis_ancestor_names", return_value=set())
-    @patch("jarvis.pc.pc_control.hud_browser_processes", return_value={"chrome.exe"})
-    @patch("jarvis.pc.pc_control.find_processes", return_value=["chrome.exe"])
+    @patch("jarvis.pc.apps._jarvis_ancestor_names", return_value=set())
+    @patch("jarvis.pc.apps.hud_browser_processes", return_value={"chrome.exe"})
+    @patch("jarvis.pc.apps.find_processes", return_value=["chrome.exe"])
     def test_browser_with_hud_is_not_closed(self, _find, _hud, _ancestors) -> None:
         with self.assertRaises(PCControlError) as ctx:
             close_app_processes("chrome")
@@ -218,10 +219,10 @@ class CloseAppTests(unittest.TestCase):
 
 
 class BrowserTabTests(unittest.TestCase):
-    @patch.object(pc_control, "IS_WINDOWS", True)
-    @patch("jarvis.pc.pc_control._active_title", return_value="J.A.R.V.I.S. - Google Chrome")
+    @in_all(PC_CONTROL, "IS_WINDOWS", True)
+    @patch("jarvis.pc.tabs._active_title", return_value="J.A.R.V.I.S. - Google Chrome")
     @patch("jarvis.pc.pc_control.win_desktop.bring_to_front", return_value=True)
-    @patch("jarvis.pc.pc_control._browser_windows", return_value=[win_desktop.Window(hwnd=1, title="x", process="msedge.exe", pid=1)])
+    @patch("jarvis.pc.tabs._browser_windows", return_value=[win_desktop.Window(hwnd=1, title="x", process="msedge.exe", pid=1)])
     def test_never_closes_the_hud_tab(self, _windows, _focus, _title) -> None:
         with patch("pyautogui.hotkey") as hotkey, self.assertRaises(PCControlError):
             browser_tab_action("close")
@@ -229,7 +230,7 @@ class BrowserTabTests(unittest.TestCase):
 
 
 class MediaLookupTests(unittest.TestCase):
-    @patch("jarvis.pc.pc_control.requests.get")
+    @patch("jarvis.pc.streaming.requests.get")
     def test_youtube_returns_first_video_with_metadata(self, mock_get) -> None:
         page = FakeResponse({})
         page.text = 'xx "videoId":"dQw4w9WgXcQ" yy "videoId":"aaaaaaaaaaa"'
@@ -258,7 +259,7 @@ class SiteResolutionTests(unittest.TestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patcher = patch.object(pc_control, "SHORTCUTS_FILE", Path(folder.name) / "atalhos.json")
+        patcher = patch.object(pc_base, "SHORTCUTS_FILE", Path(folder.name) / "atalhos.json")
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -300,8 +301,8 @@ class WindowTests(unittest.TestCase):
         with self.assertRaises(PCControlError):
             find_window("J.A.R.V.I.S.")
 
-    @patch.object(pc_control, "IS_WINDOWS", True)
-    @patch("jarvis.pc.pc_control._jarvis_ancestor_names", return_value={"windowsterminal.exe"})
+    @in_all(PC_CONTROL, "IS_WINDOWS", True)
+    @patch("jarvis.pc.windows._jarvis_ancestor_names", return_value={"windowsterminal.exe"})
     @patch("jarvis.pc.pc_control.win_desktop.close_window")
     def test_close_window_protects_jarvis_host(self, mock_close, _ancestors, _windows) -> None:
         with self.assertRaises(PCControlError):
@@ -327,7 +328,7 @@ class EdgeTabTests(unittest.TestCase):
         self.assertTrue(result.startswith("NADA foi fechado"))
         self.assertIn("manage_hud_panels", result)
 
-    @patch.object(pc_control, "IS_WINDOWS", True)
+    @in_all(PC_CONTROL, "IS_WINDOWS", True)
     @patch("jarvis.pc.pc_control.win_desktop.bring_to_front", return_value=True)
     @patch("jarvis.pc.pc_control.win_desktop.windows")
     def test_edge_windows_are_found_by_process(self, mock_windows, _front) -> None:
@@ -335,7 +336,7 @@ class EdgeTabTests(unittest.TestCase):
             win_desktop.Window(hwnd=9, title="Google Maps e mais 3 páginas - Pessoal — Microsoft\u200b Edge", process="msedge.exe", pid=1),
         ]
         titles = iter(["Google Maps e mais 3 páginas - Pessoal — Microsoft Edge"])
-        with patch("jarvis.pc.pc_control._active_title", side_effect=lambda: next(titles)), patch("pyautogui.hotkey") as hotkey:
+        with patch("jarvis.pc.tabs._active_title", side_effect=lambda: next(titles)), patch("pyautogui.hotkey") as hotkey:
             result = browser_tab_action("close", "google maps")
 
         hotkey.assert_called_once_with("ctrl", "w")
@@ -518,7 +519,7 @@ class BackTests(DesktopCase):
 class LaunchAppTests(DesktopCase):
     def setUp(self) -> None:
         super().setUp()
-        patcher = patch("jarvis.pc.pc_control.list_start_apps", return_value=START_APPS)
+        patcher = patch("jarvis.pc.apps.list_start_apps", return_value=START_APPS)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -591,7 +592,7 @@ class LaunchAppTests(DesktopCase):
 class CloseConfirmationTests(DesktopCase):
     def setUp(self) -> None:
         super().setUp()
-        patcher = patch("jarvis.pc.pc_control.subprocess.run", return_value=SimpleNamespace(returncode=0))
+        patcher = patch("jarvis.pc.pc_base.subprocess.run", return_value=SimpleNamespace(returncode=0))
         self.taskkill = patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -709,7 +710,7 @@ class LastMediaIsolation(unittest.TestCase):
     """Each test starts with no remembered media."""
 
     def setUp(self) -> None:
-        patcher = patch.object(pc_control, "_LAST_MEDIA", None)
+        patcher = patch.object(tabs, "_LAST_MEDIA", None)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -725,7 +726,7 @@ class YouTubeLiveTests(LastMediaIsolation):
         upcoming = yt_video("aaaaaaaaaaa", "Estreia", "Canal", upcoming=True)
         self.assertEqual(parse_youtube_results(yt_page(upcoming))[0]["status"], "upcoming")
 
-    @patch("jarvis.pc.pc_control.requests.get")
+    @patch("jarvis.pc.streaming.requests.get")
     def test_live_request_uses_live_filter_and_the_requested_channel(self, mock_get) -> None:
         mock_get.return_value = html_response(yt_page(OTHER_LIVE, GAULES_LIVE))
 
@@ -738,13 +739,13 @@ class YouTubeLiveTests(LastMediaIsolation):
         self.assertEqual((video["channel"], video["status"]), ("Gaules", "live"))
         mock_get.assert_called_once()  # título e canal vieram da busca, sem oEmbed
 
-    @patch("jarvis.pc.pc_control.requests.get")
+    @patch("jarvis.pc.streaming.requests.get")
     def test_live_request_never_returns_a_recorded_video_or_another_channel(self, mock_get) -> None:
         mock_get.return_value = html_response(yt_page(GAULES_VOD, OTHER_LIVE))
 
         self.assertIsNone(find_youtube_video("Gaules", live=True))
 
-    @patch("jarvis.pc.pc_control.requests.get")
+    @patch("jarvis.pc.streaming.requests.get")
     def test_regular_search_says_when_the_first_result_is_live(self, mock_get) -> None:
         mock_get.return_value = html_response(yt_page(GAULES_LIVE, GAULES_VOD))
 
@@ -754,7 +755,7 @@ class YouTubeLiveTests(LastMediaIsolation):
         self.assertEqual(video["status"], "live")
         self.assertIn("ao vivo agora", describe_youtube(video))
 
-    @patch("jarvis.pc.pc_control.requests.get")
+    @patch("jarvis.pc.streaming.requests.get")
     def test_regular_video_is_not_called_live(self, mock_get) -> None:
         mock_get.return_value = html_response(yt_page(GAULES_VOD))
 
@@ -800,7 +801,7 @@ class PlayYouTubeToolTests(LastMediaIsolation, unittest.IsolatedAsyncioTestCase)
         self.assertIn("canal Gaules", result)
         self.assertIn("ao vivo agora", result)
         self.assertNotIn("está tocando", result)
-        self.assertEqual(pc_control._LAST_MEDIA["title"], "FALCONS vs BB | SEMIFINAIS")
+        self.assertEqual(tabs._LAST_MEDIA["title"], "FALCONS vs BB | SEMIFINAIS")
 
     async def test_without_a_live_nothing_opens_and_twitch_is_offered(self) -> None:
         channel = {
@@ -811,8 +812,8 @@ class PlayYouTubeToolTests(LastMediaIsolation, unittest.IsolatedAsyncioTestCase)
             "title": "SEMIFINAL AO VIVO",
             "url": "https://www.twitch.tv/gaules",
         }
-        with patch("jarvis.pc.pc_control.find_youtube_video", return_value=None), patch(
-            "jarvis.pc.pc_control.lookup_twitch_channel", return_value=channel
+        with patch("jarvis.pc.pc_control.find_youtube_video", return_value=None), in_all(
+            PC_CONTROL, "lookup_twitch_channel", return_value=channel
         ), patch("jarvis.pc.pc_control.webbrowser.open") as browser:
             result = await play_youtube(FakeRunContext(), query="Gaules", live=True)
 
@@ -831,8 +832,8 @@ class PlayYouTubeToolTests(LastMediaIsolation, unittest.IsolatedAsyncioTestCase)
             "title": "RERUN: Jogos Variados!",
             "url": "https://www.twitch.tv/gaules",
         }
-        with patch("jarvis.pc.pc_control.find_youtube_video", return_value=None), patch(
-            "jarvis.pc.pc_control.lookup_twitch_channel", return_value=channel
+        with patch("jarvis.pc.pc_control.find_youtube_video", return_value=None), in_all(
+            PC_CONTROL, "lookup_twitch_channel", return_value=channel
         ), patch("jarvis.pc.pc_control.webbrowser.open"):
             result = await play_youtube(FakeRunContext(), query="Gaules", live=True)
 
@@ -862,12 +863,12 @@ class TwitchTests(LastMediaIsolation, unittest.IsolatedAsyncioTestCase):
 
     async def test_open_streaming_twitch_opens_the_channel_and_says_if_it_is_live(self) -> None:
         page = html_response(twitch_page(twitch_stream("SEMIFINAL AO VIVO"), TWITCH_PROFILE))
-        with patch("jarvis.pc.pc_control.requests.get", return_value=page), patch("jarvis.pc.pc_control.webbrowser.open") as browser:
+        with patch("jarvis.pc.streaming.requests.get", return_value=page), patch("jarvis.pc.pc_control.webbrowser.open") as browser:
             result = await open_streaming(FakeRunContext(), service="Twitch", query="Gaules")
 
         browser.assert_called_once_with("https://www.twitch.tv/gaules", 2)
         self.assertIn("ao vivo na Twitch agora", result)
-        self.assertEqual(pc_control._LAST_MEDIA["title"], "Gaules")
+        self.assertEqual(tabs._LAST_MEDIA["title"], "Gaules")
 
 
 class SpotifyLookupTests(unittest.TestCase):
@@ -928,18 +929,18 @@ class FakeSpotifyApp:
         self.title = self.after_play if self.title == "" else ""
 
 
-@patch.object(pc_control, "IS_WINDOWS", True)
-@patch("jarvis.pc.pc_control.time.sleep")
+@in_all(PC_CONTROL, "IS_WINDOWS", True)
+@patch("jarvis.pc.pc_base.time.sleep")
 @patch("jarvis.pc.pc_control.webbrowser.open")
-@patch("jarvis.pc.pc_control.os.startfile", create=True)
-@patch("jarvis.pc.pc_control.spotify_app_installed", return_value=True)
+@patch("jarvis.pc.browser.os.startfile", create=True)
+@patch("jarvis.pc.streaming.spotify_app_installed", return_value=True)
 class PlaySpotifyTests(unittest.TestCase):
     WINDOW = win_desktop.Window(hwnd=5, title="Spotify Premium", process="spotify.exe", pid=7)
 
     def run_with(self, app: FakeSpotifyApp, items: list[dict]) -> dict:
-        with patch("jarvis.pc.pc_control.find_spotify_items", return_value=items), patch(
-            "jarvis.pc.pc_control.spotify_now_playing", side_effect=app.now_playing
-        ), patch("jarvis.pc.pc_control._spotify_window", return_value=self.WINDOW), patch(
+        with patch("jarvis.pc.streaming.find_spotify_items", return_value=items), patch(
+            "jarvis.pc.streaming.spotify_now_playing", side_effect=app.now_playing
+        ), patch("jarvis.pc.streaming._spotify_window", return_value=self.WINDOW), patch(
             "jarvis.pc.pc_control.win_desktop.send_app_command", side_effect=app.app_command
         ):
             return play_spotify("Guns N' Roses")
@@ -1035,7 +1036,7 @@ class SpotifyToolTests(LastMediaIsolation, unittest.IsolatedAsyncioTestCase):
         play.assert_called_once_with("Guns N' Roses")
         browser.assert_not_called()  # nada de abrir a busca web por cima
         self.assertIn("Tocando agora", result)
-        self.assertEqual(pc_control._LAST_MEDIA["where"], "app")
+        self.assertEqual(tabs._LAST_MEDIA["where"], "app")
 
     async def test_other_services_say_that_nothing_plays_yet(self) -> None:
         with patch("jarvis.pc.pc_control.webbrowser.open"):
@@ -1062,13 +1063,13 @@ class FakeBrowser:
             self.index = min(self.index, len(self.tabs) - 1)
 
 
-@patch.object(pc_control, "IS_WINDOWS", True)
-@patch("jarvis.pc.pc_control.time.sleep")
+@in_all(PC_CONTROL, "IS_WINDOWS", True)
+@patch("jarvis.pc.pc_base.time.sleep")
 @patch("jarvis.pc.pc_control.win_desktop.bring_to_front", return_value=True)
-@patch("jarvis.pc.pc_control._browser_windows", return_value=[win_desktop.Window(hwnd=1, title="x", process="msedge.exe", pid=1)])
+@patch("jarvis.pc.tabs._browser_windows", return_value=[win_desktop.Window(hwnd=1, title="x", process="msedge.exe", pid=1)])
 class CloseMediaTabTests(LastMediaIsolation):
     def close(self, browser: FakeBrowser, name: str | None) -> str:
-        with patch("jarvis.pc.pc_control._active_title", side_effect=browser.title), patch("pyautogui.hotkey", side_effect=browser.hotkey):
+        with patch("jarvis.pc.tabs._active_title", side_effect=browser.title), patch("pyautogui.hotkey", side_effect=browser.hotkey):
             return browser_tab_action("close", name)
 
     def test_generic_name_closes_the_exact_media_tab_among_other_youtube_tabs(self, *_mocks) -> None:
@@ -1083,7 +1084,7 @@ class CloseMediaTabTests(LastMediaIsolation):
 
         self.assertEqual(browser.closed, ["Guns N' Roses - Patience - YouTube - Microsoft Edge"])
         self.assertIn("Fechei", result)
-        self.assertIsNone(pc_control._LAST_MEDIA)
+        self.assertIsNone(tabs._LAST_MEDIA)
 
     def test_service_name_prefers_the_media_title_then_any_tab_of_the_service(self, *_mocks) -> None:
         pc_control.remember_media("YouTube", "Guns N' Roses - Patience", "https://www.youtube.com/watch?v=ErvgV4P6Fzc")

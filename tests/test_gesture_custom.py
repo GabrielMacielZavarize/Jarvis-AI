@@ -22,6 +22,7 @@ from jarvis.gestures.gesture_actions import DesktopActions, GestureActionError, 
 from jarvis.gestures.gesture_engine import Command, GestureMachine, Pose, State, classify, is_ok_sign, refine
 from jarvis.gestures.gesture_mapping import GESTURES, Binding, MappingError
 from jarvis.gestures.gestures import GestureEngine, MicSwitch, camera_covered
+from partes import PC_CONTROL, in_all
 from hand_fixtures import FPS, POSES, end_of, hold, make_hand, move, pair
 from test_gestures import NOTEBOOK, SCREENS, TOP, FakeClock, FakeInput, FakeTracker, armed_machine, kinds, play, window
 from test_tools import FakeRunContext
@@ -545,7 +546,7 @@ class ActionsTests(unittest.TestCase):
             patch.object(self.actions, "grab", return_value=target),
             patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
             patch("jarvis.gestures.gesture_actions._is_maximized", return_value=False),
-            patch("jarvis.pc.pc_control._remember_position"),
+            in_all(PC_CONTROL, "_remember_position"),
             patch("jarvis.pc.win_desktop.show_window") as show,
             patch("jarvis.pc.win_desktop.bring_to_front", return_value=True),
         ):

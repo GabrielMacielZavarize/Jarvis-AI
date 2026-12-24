@@ -31,6 +31,7 @@ from jarvis.gestures.gesture_map import (
 from jarvis.gestures.gesture_overlay import OverlayView
 from jarvis.gestures.gesture_panel import DesktopWatcher, GesturePanel, due_thumbnails
 from jarvis.gestures.gestures import PANEL_CAMERA_WIDTH, GestureEngine, GestureService, voice_action
+from partes import PC_CONTROL, in_all
 from hand_fixtures import absent, end_of, hold, make_hand, move
 from test_gestures import FakeClock, FakeTracker, endless_frames, kinds, play, window
 from test_gestures import setUpModule, tearDownModule  # noqa: F401  (nada real no desktop)
@@ -496,7 +497,7 @@ class DropActionTests(unittest.TestCase):
             "place": patch("jarvis.pc.win_desktop.place_window"),
             "move": patch("jarvis.pc.win_desktop.move_to_monitor"),
             "landed": patch("jarvis.pc.win_desktop.window_monitor", return_value=TOP),
-            "remember": patch("jarvis.pc.pc_control._remember_position"),
+            "remember": in_all(PC_CONTROL, "_remember_position"),
         }
         self.m = {name: p.start() for name, p in self.mocks.items()}
         for p in self.mocks.values():
