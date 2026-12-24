@@ -770,7 +770,7 @@ class CertsMonitorTests(FileTestCase):
         self.assertNotIn("<os arquivos>", text)
 
     def test_it_goes_through_the_public_ip_guard_of_the_eye_of_god(self) -> None:
-        from jarvis.osint import osint
+        from jarvis.osint import osint, osint_base
 
         real_resolve = osint.resolve_public
         resolved: list[str] = []
@@ -780,7 +780,7 @@ class CertsMonitorTests(FileTestCase):
             return real_resolve(host, lambda *args, **kwargs: [(2, 1, 6, "", ("192.168.0.1", 0))])
 
         monitor = CertsMonitor(("roteador.example",), path=self.path, online=lambda: True)  # sem `fetch`: o osint de verdade
-        with patch.object(osint, "resolve_public", to_the_router):
+        with patch.object(osint_base, "resolve_public", to_the_router):
             notice = monitor.check(at(19, 10), 0)[0]
         self.assertEqual(resolved, ["roteador.example"] * 2)  # duas tentativas, as duas barradas antes de conectar
         self.assertIn("rede local", notice.message)

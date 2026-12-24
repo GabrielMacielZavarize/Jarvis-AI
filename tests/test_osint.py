@@ -1057,7 +1057,7 @@ class RouteTests(unittest.TestCase):
     def test_link_lookup_uses_the_urlhaus_key_from_the_env(self) -> None:
         chain = [{"url": "https://exemplo.com/a", "status": 200}]
         answer = FakeResponse({"query_status": "no_results"})
-        with patch("jarvis.osint.osint.follow_redirects", return_value=chain), patch("jarvis.osint.osint.requests.get", return_value=FakeResponse({})), patch("jarvis.osint.osint.requests.post", return_value=answer) as post:
+        with patch("jarvis.osint.osint_web.follow_redirects", return_value=chain), patch("jarvis.osint.osint.requests.get", return_value=FakeResponse({})), patch("jarvis.osint.osint.requests.post", return_value=answer) as post:
             keyed = self.client({"JARVIS_URLHAUS_KEY": "chave-env"}).post("/api/osint", json={"kind": "url", "target": "https://exemplo.com/a"})
             self.assertEqual(keyed.status_code, 200)
             self.assertEqual(post.call_args.kwargs["headers"]["Auth-Key"], "chave-env")

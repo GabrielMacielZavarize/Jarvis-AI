@@ -78,12 +78,12 @@ class MacTests(unittest.TestCase):
 
 class ReadNeighborsTests(unittest.TestCase):
     def test_windows_output(self) -> None:
-        with patch("jarvis.osint.osint.platform.system", return_value="Windows"):
+        with patch("jarvis.osint.osint_records.platform.system", return_value="Windows"):
             found = netwatch.read_neighbors(arp(WINDOWS_ARP))
         self.assertEqual(found, seen(ROUTER, TV, PHONE))
 
     def test_linux_output_skips_failed_and_ipv6_entries(self) -> None:
-        with patch("jarvis.osint.osint.platform.system", return_value="Linux"):
+        with patch("jarvis.osint.osint_records.platform.system", return_value="Linux"):
             found = netwatch.read_neighbors(arp(LINUX_NEIGH))
         self.assertEqual([item["ip"] for item in found], ["192.168.0.1", "192.168.0.23"])
 
@@ -94,9 +94,9 @@ class ReadNeighborsTests(unittest.TestCase):
             calls.append(command)
             return SimpleNamespace(stdout="")
 
-        with patch("jarvis.osint.osint.platform.system", return_value="Linux"):
+        with patch("jarvis.osint.osint_records.platform.system", return_value="Linux"):
             netwatch.read_neighbors(run)
-        with patch("jarvis.osint.osint.platform.system", return_value="Windows"):
+        with patch("jarvis.osint.osint_records.platform.system", return_value="Windows"):
             netwatch.read_neighbors(run)
         self.assertEqual(calls, [["ip", "neigh", "show"], ["arp", "-a"]])  # leitura da tabela: nada de ping nem de varredura
 
@@ -429,7 +429,7 @@ class LookupNetworkTests(DeviceFileCase):
     def test_the_lookup_shows_names_and_marks_private_addresses(self) -> None:
         netwatch.observe(seen(ROUTER, TV, PHONE), at(19, 10), self.path)
         netwatch.update_device(TV[1], name="TV da sala", path=self.path)
-        with patch("jarvis.osint.osint.platform.system", return_value="Windows"):
+        with patch("jarvis.osint.osint_records.platform.system", return_value="Windows"):
             result = osint.lookup_network(
                 http=SimpleNamespace(get=self.no_internet),
                 run=arp(WINDOWS_ARP),
