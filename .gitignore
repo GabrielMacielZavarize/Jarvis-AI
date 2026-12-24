@@ -84,3 +84,6 @@ foco.json.tmp
 # Aparelhos vistos na rede (REDE-48): MACs e nomes dados por você, cópias e temporários
 rede_aparelhos*.json
 rede_aparelhos.json.tmp
+
+# Relatórios da avaliação do modelo (python evals/run.py)
+evals/resultados/

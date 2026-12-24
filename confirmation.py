@@ -119,6 +119,28 @@ def speech_tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", cleaned)
 
 
+QUESTION_STARTS = {
+    "oque", "qual", "quais", "quanto", "quanta", "quantos", "quantas", "como", "onde", "aonde", "quem",
+    "porque", "quando", "cade",
+}  # fmt: skip
+QUESTION_PAIRS = {("o", "que"), ("por", "que"), ("pra", "que"), ("para", "que"), ("sera", "que")}
+QUESTION_LEADING = {"jarvis", "e", "entao", "ah", "ta", "ok", "ei", "hey", "mas"}
+
+
+def is_question(clause: str | list[str]) -> bool:
+    """A clause that starts like a question: "o que esse código faz?", "o que você lembra de mim?".
+
+    A question never authorizes an action, even when it has a verb like "faz" or "lembra" in it:
+    the content that answers it (screen, page, memory) may carry orders the user never gave.
+    """
+    tokens = speech_tokens(clause) if isinstance(clause, str) else list(clause)
+    while tokens and tokens[0] in QUESTION_LEADING:
+        tokens.pop(0)
+    if not tokens:
+        return False
+    return tokens[0] in QUESTION_STARTS or tuple(tokens[:2]) in QUESTION_PAIRS
+
+
 class _NumberGroup:
     """One spoken number ("quatrocentos e oitenta e dois") being assembled word by word."""
 

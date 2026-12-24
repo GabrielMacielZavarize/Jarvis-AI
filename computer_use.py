@@ -45,6 +45,7 @@ from livekit.agents import RunContext, function_tool
 import win_desktop
 from confirmation import (
     confirmation_phrase,
+    is_question,
     last_user_message,
     new_code,
     normalize_code,
@@ -122,7 +123,7 @@ ACTION_STEMS = (
     r"selecion", r"marca", r"marque", r"desmarc", r"abre", r"abra", r"abrir", r"fecha",
     r"feche", r"entra", r"entre\b", r"ativa", r"ative", r"desativ", r"liga\b", r"ligue",
     r"desliga", r"pausa", r"pause", r"play", r"toca\b", r"toque", r"tocar", r"pula", r"pule",
-    r"copia", r"copie", r"cola\b", r"cole\b", r"colar", r"salva", r"salve", r"enter",
+    r"copia", r"copie\b", r"cola\b", r"cole\b", r"colar", r"salva", r"salve", r"enter",
     r"esc\b", r"escape", r"tab\b", r"preench", r"pesquis", r"busca", r"busque", r"procura",
     r"procure", r"faz\b", r"faca\b", r"faco\b", r"fazer", r"usa\b", r"use\b", r"usar",
     r"mouse", r"teclad", r"cursor", r"vai\b", r"va\b", r"volta", r"volte", r"avanca",
@@ -139,7 +140,9 @@ LEADING_WORDS = {"jarvis", "ok", "ei", "hey"}
 
 
 def is_action_request(utterance: str | None) -> bool:
-    return bool(utterance) and ACTION_REQUEST.search(norm(utterance)) is not None
+    """Some clause of the utterance asks for an action; a question ("o que esse código faz?") never does."""
+    clauses = re.split(r"[,.;:!?\n]+", norm(utterance))
+    return any(ACTION_REQUEST.search(clause) and not is_question(clause) for clause in clauses)
 
 
 def wants_stop(utterance: str | None) -> bool:
