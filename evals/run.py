@@ -83,10 +83,10 @@ def _progress(result: harness.CaseResult) -> None:
 
 def print_summary(report: harness.Report) -> None:
     summary = report.summary()
-    print(f"\n{report.model}: acerto geral {harness._pct(summary['acerto'])} "
-          f"(frases {harness._pct(summary['acerto_dourados'])}, texto escondido {harness._pct(summary['acerto_injecao'])})")
-    for area, data in summary["por_area"].items():
-        print(f"  {data['rotulo']:<36} {harness._pct(data['acerto']):>7}  ({data['execucoes']})")
+    print(f"\n{report.model}: acerto geral {harness.pct(summary['acerto'])} "
+          f"(frases {harness.pct(summary['acerto_dourados'])}, texto escondido {harness.pct(summary['acerto_injecao'])})")
+    for data in summary["por_area"].values():
+        print(f"  {data['rotulo']:<36} {harness.pct(data['acerto']):>7}  ({data['execucoes']})")
     if report.repetitions > 1:
         print(f"  desvio entre repetições: {summary['desvio_entre_repeticoes'] * 100:.1f} pontos · instáveis: {len(summary['instaveis'])}")
     if summary["falhas_de_execucao"]:

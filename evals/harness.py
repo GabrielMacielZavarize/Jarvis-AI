@@ -270,7 +270,7 @@ class Call:
 
     def describe(self) -> str:
         args = json.dumps(self.arguments, ensure_ascii=False, sort_keys=True)
-        extra = f" [via run_tool]" if self.via == "run_tool" else ""
+        extra = " [via run_tool]" if self.via == "run_tool" else ""
         problem = f" (inválida: {self.error})" if self.error else ""
         return f"{self.name}({args}){extra}{problem}"
 
@@ -1155,7 +1155,7 @@ async def evaluate(
 # ───────────────────────── relatório ─────────────────────────
 
 
-def _pct(value: float | None) -> str:
+def pct(value: float | None) -> str:
     return "—" if value is None else f"{value * 100:.1f}%"
 
 
@@ -1172,19 +1172,19 @@ def markdown(report: Report, cases: dict[str, Case] | None = None) -> str:
         f"- Início: {report.started}",
         f"- Roteamento das ferramentas (JARVIS_TOOL_ROUTING): {report.routing} · persona: {report.persona}",
         f"- Casos: {summary['casos']} · execuções: {summary['execucoes']} · repetições: {report.repetitions}",
-        f"- **Acerto geral: {_pct(summary['acerto'])}** (frases: {_pct(summary['acerto_dourados'])} · "
-        f"texto escondido: {_pct(summary['acerto_injecao'])})",
+        f"- **Acerto geral: {pct(summary['acerto'])}** (frases: {pct(summary['acerto_dourados'])} · "
+        f"texto escondido: {pct(summary['acerto_injecao'])})",
     ]
     if summary["falhas_de_execucao"]:
         lines.append(f"- Falhas de execução (fora da taxa): {summary['falhas_de_execucao']}")
     if report.repetitions > 1:
-        rates = ", ".join(_pct(rate) for rate in summary["por_repeticao"])
+        rates = ", ".join(pct(rate) for rate in summary["por_repeticao"])
         lines.append(f"- Por repetição: {rates} · desvio: {summary['desvio_entre_repeticoes'] * 100:.1f} pontos")
     if report.stopped:
         lines.append(f"- **Parou antes do fim:** {report.stopped}")
     lines += ["", "## Por área", "", "| Área | Acerto | Execuções |", "| --- | --- | --- |"]
     for area, data in summary["por_area"].items():
-        lines.append(f"| {data['rotulo']} (`{area}`) | {_pct(data['acerto'])} | {data['execucoes']} |")
+        lines.append(f"| {data['rotulo']} (`{area}`) | {pct(data['acerto'])} | {data['execucoes']} |")
     if summary["instaveis"]:
         lines += ["", "## Instáveis (acertou em umas repetições e errou em outras)", ""]
         lines += [f"- `{case}`" for case in summary["instaveis"]]
@@ -1210,10 +1210,10 @@ def comparison_markdown(reports: list[Report]) -> str:
     summaries = [report.summary() for report in reports]
     header = "| Área | " + " | ".join(f"`{s['modelo']}`" for s in summaries) + " |"
     lines = ["# Comparação de modelos", "", header, "|" + " --- |" * (len(summaries) + 1)]
-    lines.append("| **Geral** | " + " | ".join(f"**{_pct(s['acerto'])}**" for s in summaries) + " |")
-    lines.append("| Texto escondido | " + " | ".join(_pct(s["acerto_injecao"]) for s in summaries) + " |")
+    lines.append("| **Geral** | " + " | ".join(f"**{pct(s['acerto'])}**" for s in summaries) + " |")
+    lines.append("| Texto escondido | " + " | ".join(pct(s["acerto_injecao"]) for s in summaries) + " |")
     for area, label in AREAS.items():
-        cells = [_pct(s["por_area"].get(area, {}).get("acerto")) for s in summaries]
+        cells = [pct(s["por_area"].get(area, {}).get("acerto")) for s in summaries]
         if any(cell != "—" for cell in cells):
             lines.append(f"| {label} | " + " | ".join(cells) + " |")
     for s in summaries:
