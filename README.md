@@ -97,6 +97,7 @@ Linux, macOS, OpenAI e as demais opções estão em [docs/instalacao.md](docs/in
 | Segurança | [seguranca.md](docs/seguranca.md) |
 | Arquitetura e arquivos | [arquitetura.md](docs/arquitetura.md) |
 | Testes automáticos | [testes.md](docs/testes.md) |
+| Avaliação do modelo (frases e texto escondido) | [avaliacao.md](docs/avaliacao.md) |
 | Quando algo dá errado | [problemas.md](docs/problemas.md) |
 | Checklist para testar tudo em casa | [ROTEIRO_DE_TESTES.md](docs/ROTEIRO_DE_TESTES.md) |
 
