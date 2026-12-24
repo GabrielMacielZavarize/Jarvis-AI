@@ -137,6 +137,25 @@ def _migrate(conn: sqlite3.Connection, db: Path) -> None:
         raise
 
 
+def _setup(conn: sqlite3.Connection, db: Path) -> None:
+    """WAL e esquema em dia. Com dois processos criando o banco ao mesmo tempo, a troca para WAL
+    responde "locked" na hora, sem esperar o ``busy_timeout``: tenta de novo até o mesmo prazo."""
+    deadline = time.monotonic() + BUSY_TIMEOUT_MS / 1000
+    pause = 0.02
+    while True:
+        try:
+            if conn.execute("PRAGMA journal_mode").fetchone()[0].lower() != "wal":
+                conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
+            _migrate(conn, db)
+            return
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) and "busy" not in str(exc) or time.monotonic() >= deadline:
+                raise
+        time.sleep(pause)
+        pause = min(pause * 2, 0.25)
+
+
 def connect(db: Path) -> sqlite3.Connection:
     """Uma conexão nova, com as regras do Jarvis e o esquema em dia (quem abre fecha)."""
     if not db.parent.is_dir():
@@ -150,9 +169,7 @@ def connect(db: Path) -> sqlite3.Connection:
     try:
         conn.row_factory = sqlite3.Row
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA synchronous = NORMAL")
-        _migrate(conn, db)
+        _setup(conn, db)
         if os.name != "nt":
             with contextlib.suppress(OSError):
                 db.chmod(0o600)
