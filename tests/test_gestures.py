@@ -55,8 +55,9 @@ def setUpModule() -> None:
         "jarvis.gestures.gesture_actions.Win32Input.move",
         "jarvis.gestures.gesture_actions.Win32Input.button",
         "jarvis.gestures.gesture_actions.Win32Input.keys",
-        "jarvis.gestures.gestures.open_webcam",
+        "jarvis.gestures.gesture_camera.open_webcam",
         "jarvis.gestures.gestures.HandTracker",
+        "jarvis.gestures.gesture_loop.HandTracker",
         "jarvis.gestures.gestures.Overlay.start",
     ]
     for target in targets:
