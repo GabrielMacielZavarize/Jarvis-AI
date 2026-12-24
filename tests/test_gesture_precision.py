@@ -31,6 +31,7 @@ from jarvis.gestures.gesture_engine import (
     load_trace,
 )
 from jarvis.gestures.gestures import GestureEngine, confidence_line, hand_from_result
+from partes import GESTURE_ENGINE, in_all
 from hand_fixtures import FPS, absent, end_of, hold, make_custom, make_hand, move, shaky, trace_lines, with_score
 
 TRACES = Path(__file__).resolve().parent / "traces"
@@ -40,7 +41,7 @@ _GUARDS: list[Any] = []
 
 def setUpModule() -> None:
     # A calibração pessoal de quem roda os testes não pode mudar o resultado das mãos sintéticas.
-    guard = patch("jarvis.gestures.gesture_engine.CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
+    guard = in_all(GESTURE_ENGINE, "CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
     guard.start()
     _GUARDS.append(guard)
 
@@ -433,7 +434,7 @@ class CalibrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "gestos_calibracao.json"
             path.write_text(json.dumps({"version": 1, "tuning": {"extend_bend": 88}}), encoding="utf-8")
-            with patch.object(gesture_engine, "CALIBRATION_FILE", path):
+            with in_all(GESTURE_ENGINE, "CALIBRATION_FILE", path):
                 engine = GestureEngine(iter(()), MagicMock(), tracker=MagicMock())
             self.assertEqual(engine.machine.tuning.extend_bend, 88.0)
             self.assertTrue(engine.calibrated)

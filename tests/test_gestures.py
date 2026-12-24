@@ -30,7 +30,7 @@ from jarvis.gestures.gesture_actions import (
 from jarvis.gestures.gesture_engine import Command, GestureMachine, OneEuroFilter, Pose, State, classify
 from jarvis.gestures.gesture_overlay import OverlayView, premultiplied_bgra, render, render_reticle
 from jarvis.gestures.gestures import GestureEngine, GestureService, voice_action
-from partes import PC_CONTROL, in_all
+from partes import GESTURE_ENGINE, PC_CONTROL, in_all
 from hand_fixtures import FPS, POSES, absent, end_of, hold, make_hand, move
 from jarvis.core.settings import load_settings
 from test_tools import FakeRunContext
@@ -69,7 +69,7 @@ def setUpModule() -> None:
         guard.start()
         _GUARDS.append(guard)
     # A calibração pessoal (gestos_calibracao.json) não pode mudar o resultado das mãos sintéticas.
-    guard = patch("jarvis.gestures.gesture_engine.CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
+    guard = in_all(GESTURE_ENGINE, "CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
     guard.start()
     _GUARDS.append(guard)
 
