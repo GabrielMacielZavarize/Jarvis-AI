@@ -15,6 +15,7 @@ import pytest
 from jarvis.alerts import calendar_tools
 from jarvis.vision import presence
 from jarvis.core import secure_file
+from partes import CALENDAR, in_all
 
 
 class FakeDpapi:
@@ -162,7 +163,7 @@ class FakeCredentials:
 def test_the_google_token_is_saved_encrypted_and_old_tokens_still_work(dpapi, tmp_path):
     token_file = tmp_path / "google_token.json"
     google_credentials = SimpleNamespace(Credentials=FakeCredentials)
-    with patch.object(calendar_tools, "TOKEN_FILE", token_file), patch.dict(sys.modules, {"google.oauth2.credentials": google_credentials}):
+    with in_all(CALENDAR, "TOKEN_FILE", token_file), patch.dict(sys.modules, {"google.oauth2.credentials": google_credentials}):
         token_file.write_text(json.dumps(TOKEN), encoding="utf-8")
         assert calendar_tools._load_credentials().info == TOKEN
         assert token_file.read_bytes().startswith(secure_file.DPAPI_MAGIC)

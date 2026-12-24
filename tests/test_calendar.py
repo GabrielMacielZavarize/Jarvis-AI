@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from jarvis.alerts import calendar_tools
+from jarvis.alerts import calendar_api
 from jarvis.core import confirmation
 from jarvis.alerts.calendar_tools import (
     PENDING_CALENDAR_KEY,
@@ -42,6 +43,7 @@ from jarvis.core.confirmation import parse_confirmation
 from jarvis.server.server import CALENDAR_TOOL_NAMES, create_app
 from jarvis.core.settings import SettingsError, load_settings
 from jarvis.voice.wake_hub import REMINDER_TTL_S, WakeHub, hud_events
+from partes import CALENDAR, in_all
 
 from test_tools import FakeMessage, FakeRunContext
 
@@ -150,7 +152,7 @@ class CalendarTestCase(unittest.IsolatedAsyncioTestCase):
             ("show_card", self.cards),
             ("tool_status", AsyncMock(return_value=True)),
         ):
-            patcher = patch.object(calendar_tools, target, value)
+            patcher = in_all(CALENDAR, target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
         for name, value in (("CONFIRMATION_WAIT_SECONDS", 0.05), ("CONFIRMATION_POLL_SECONDS", 0.01)):
@@ -250,12 +252,12 @@ class PublicApiTests(CalendarTestCase):
         self.assertTrue(call["singleEvents"])
 
     def test_proximo_evento_skips_all_day(self) -> None:
-        with patch.object(calendar_tools, "agora", lambda: at(19, 13, 45)):
+        with in_all(CALENDAR, "agora", lambda: at(19, 13, 45)):
             self.assertEqual(proximo_evento().id, "planejamento")
 
     def test_resumo_do_dia_never_raises(self) -> None:
         self.assertIn("3 compromissos", resumo_do_dia())
-        with patch.object(calendar_tools, "get_service", side_effect=CalendarNotConnected("Sem login. faça login")):
+        with patch.object(calendar_api, "get_service", side_effect=CalendarNotConnected("Sem login. faça login")):
             self.assertEqual(resumo_do_dia(), "Sem login. faça login")
 
 
@@ -288,7 +290,7 @@ class ReadToolTests(CalendarTestCase):
         def missing():
             raise CalendarNotConnected("O Google Agenda ainda não foi conectado. Rode uma vez no computador: python calendar_tools.py --login")
 
-        with patch.object(calendar_tools, "get_service", missing):
+        with patch.object(calendar_api, "get_service", missing):
             result = await get_agenda(FakeRunContext())
         self.assertIn("python calendar_tools.py --login", result)
 
@@ -593,7 +595,7 @@ class ErrorTests(unittest.TestCase):
             calendar_tools._call(FakeRequest(error=OSError("offline")))
 
     def test_missing_token_means_not_connected(self) -> None:
-        with patch.object(calendar_tools, "TOKEN_FILE", calendar_tools.ROOT / "nao-existe-token.json"):
+        with in_all(CALENDAR, "TOKEN_FILE", calendar_tools.ROOT / "nao-existe-token.json"):
             with self.assertRaises(CalendarNotConnected):
                 calendar_tools._load_credentials()
 
