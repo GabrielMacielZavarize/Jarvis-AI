@@ -627,7 +627,7 @@ class RouteTests(unittest.TestCase):
         for tool in ("add_task", "daily_briefing", "focus_session", "get_quotes", "network_speed"):
             self.assertIn(tool, status["tools"])
         tasks.add_item("Para o briefing")
-        with patch("jarvis.day.briefing.quotes_module.quotes", return_value=[{"code": "USD", "name": "Dólar", "value": 5.4, "change_pct": 0.1}]), patch("jarvis.day.briefing.fetch_headlines", return_value=[]), patch.dict("jarvis.server.server._AMBIENT_CACHE", clear=True):
+        with patch("jarvis.day.briefing.quotes_module.quotes", return_value=[{"code": "USD", "name": "Dólar", "value": 5.4, "change_pct": 0.1}]), patch("jarvis.day.briefing.fetch_headlines", return_value=[]), patch.dict("jarvis.server.server_support._AMBIENT_CACHE", clear=True):
             data = client.get("/api/briefing").json()
         self.assertEqual(data["tasks"]["open"], 1)
         self.assertEqual(data["quotes"][0]["code"], "USD")
@@ -651,7 +651,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(client.get("/api/tasks").json()["enabled"], False)
         self.assertEqual(client.post("/api/tasks", json={"text": "x"}).status_code, 403)
         self.assertEqual(client.post("/api/network/test").status_code, 403)
-        with patch("jarvis.day.briefing.quotes_module.quotes") as quotes_call, patch.dict("jarvis.server.server._AMBIENT_CACHE", clear=True):
+        with patch("jarvis.day.briefing.quotes_module.quotes") as quotes_call, patch.dict("jarvis.server.server_support._AMBIENT_CACHE", clear=True):
             data = client.get("/api/briefing").json()
         quotes_call.assert_not_called()
         self.assertIsNone(data["tasks"])

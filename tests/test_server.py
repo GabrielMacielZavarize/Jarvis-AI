@@ -71,7 +71,7 @@ class ServerTests(unittest.TestCase):
         with (
             patch("jarvis.server.server._geocode_home", return_value=home),
             patch("jarvis.day.weather.current_conditions", return_value=now) as conditions,
-            patch.dict("jarvis.server.server._AMBIENT_CACHE", clear=True),
+            patch.dict("jarvis.server.server_support._AMBIENT_CACHE", clear=True),
         ):
             client = self.client({"GOOGLE_API_KEY": "test-key", "JARVIS_HOME_CITY": "Criciúma"}, LOCAL)
             first = client.get("/api/ambient").json()
