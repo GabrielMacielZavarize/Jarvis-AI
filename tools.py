@@ -29,6 +29,7 @@ from confirmation import (
     session_state,
     spoken_digits,
     strip_accents,
+    voice_refusal,
     wait_for_user_confirmation,
 )
 from hud import hud_request, net_activity, show_card, tool_status
@@ -1327,6 +1328,8 @@ def build_email_tools(settings: Settings) -> list[Any]:
 
         confirmed, _ = await wait_for_user_confirmation(context, "email", expected_code)
         if not confirmed:
+            if refused := voice_refusal(context):
+                return refused
             logger.warning("Confirmação de email rejeitada: a última fala não tinha a frase com o código.")
             return (
                 "Envio bloqueado: a última fala do usuário não foi a confirmação com o código. "
@@ -1475,6 +1478,10 @@ def build_tools(settings: Settings) -> list[Any]:
         from presence import build_presence_tools
 
         tools.extend(build_presence_tools())
+    if settings.voiceprint_enabled:
+        from voiceprint import build_voiceprint_tools
+
+        tools.extend(build_voiceprint_tools())
     if settings.computer_use_enabled:
         from computer_use import build_computer_use_tools
 

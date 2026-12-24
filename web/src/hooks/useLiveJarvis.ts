@@ -28,6 +28,7 @@ import { isTheme, THEMES } from '../lib/themes';
 import { PointerImages, withPointerImage } from '../lib/pointer';
 import { playCue, playHudEventSound } from '../lib/sounds';
 import { orderLines } from '../lib/transcript';
+import { voiceCheckLog } from '../lib/voiceprint';
 import type { ChatLine, HudEvent, JarvisMode, MicReport } from '../lib/types';
 import type { LiveJarvis } from './liveState';
 
@@ -168,6 +169,12 @@ function handleHudEvent(event: HudEvent) {
         code: 'NET',
       });
     }
+    return;
+  }
+  if (event.type === 'voiceprint') {
+    hud.recordVoiceCheck(event);
+    const line = voiceCheckLog(event);
+    if (line) hud.addLog(line.level, line.text);
     return;
   }
   if (event.type === 'latency') {

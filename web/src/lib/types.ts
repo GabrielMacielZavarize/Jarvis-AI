@@ -1,3 +1,5 @@
+import type { VoiceprintEvent } from './voiceprint';
+
 export type JarvisMode =
   | 'offline'
   | 'standby'
@@ -597,6 +599,8 @@ export type HudEvent =
   | { type: 'latency'; seconds: number; model?: string | null; ts: number }
   | DictationEvent
   | GestureEvent
+  /** VID-49: a voz da frase de confirmação foi conferida (voiceprint.py). */
+  | VoiceprintEvent
   | { [K in CardKind]: { type: 'card'; kind: K; data: CardDataMap[K]; ts: number } }[CardKind];
 
 /** GST-18: what the hand-gesture engine is doing, from gestures.py (GestureEngine._emit). */

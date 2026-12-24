@@ -491,6 +491,9 @@
   font-size: calc(12px * var(--ts, 1));
   color: var(--text-faint);
 }
+.mail__voice {
+  margin-top: 8px;
+}
 .mail__address {
   font-family: var(--font-mono);
   overflow-wrap: anywhere;

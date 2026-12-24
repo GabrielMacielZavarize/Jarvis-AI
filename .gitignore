@@ -52,6 +52,10 @@ google_token.json
 presenca_rosto.json
 presenca_rosto.tmp
 
+# Voz do dono (VID-49): impressão da voz para as confirmações (dado biométrico, nenhum áudio)
+voz_dono.json
+voz_dono.tmp
+
 # Celular na rede (LAN-26): aparelhos pareados (só hashes) e a CA/certificado HTTPS locais
 aparelhos.json
 aparelhos.json.tmp

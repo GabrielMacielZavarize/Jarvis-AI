@@ -6,6 +6,7 @@ import { describePanel, matchPanels } from './panels';
 import { DEFAULT_VIEW, type ViewId } from './views';
 import type { PresenceState } from './presence';
 import type { HandFrame } from './vision';
+import { rememberVoiceCheck, type VoiceCheck, type VoiceprintEvent } from './voiceprint';
 import type {
   CameraState,
   ChatLine,
@@ -96,6 +97,8 @@ interface HudState {
   hands: HandFrame | null;
   /** PRS-25 as last polled (null: off or the server did not answer). */
   presence: PresenceState | null;
+  /** VID-49: se a voz da confirmação de cada código foi reconhecida (os códigos mais recentes). */
+  voiceChecks: Record<string, VoiceCheck>;
   /** The conversation on screen, so the Câmera panel can show what Jarvis said about a photo. */
   transcript: ChatLine[];
   /** Gemini Live model the agent is using right now (null until the link reports it). */
@@ -143,6 +146,7 @@ interface HudState {
   setGestures: (gestures: GestureLive) => void;
   setHands: (hands: HandFrame | null) => void;
   setPresence: (presence: PresenceState | null) => void;
+  recordVoiceCheck: (event: VoiceprintEvent) => void;
   setTranscript: (lines: ChatLine[]) => void;
   setLiveModel: (model: string | null) => void;
   recordLatency: (seconds: number) => void;
@@ -175,6 +179,7 @@ export const useHud = create<HudState>((set, get) => ({
   gestures: INITIAL_GESTURES,
   hands: null,
   presence: null,
+  voiceChecks: {},
   transcript: [],
   liveModel: null,
   latency: null,
@@ -299,6 +304,7 @@ export const useHud = create<HudState>((set, get) => ({
   setGestures: (gestures) => set({ gestures }),
   setHands: (hands) => set({ hands }),
   setPresence: (presence) => set({ presence }),
+  recordVoiceCheck: (event) => set((s) => ({ voiceChecks: rememberVoiceCheck(s.voiceChecks, event, Date.now()) })),
   setTranscript: (transcript) => set((s) => (s.transcript === transcript ? s : { transcript })),
   setLiveModel: (liveModel) => set({ liveModel }),
   recordLatency: (seconds) => set((s) => ({ latency: addLatency(s.latency, seconds) })),

@@ -4,6 +4,7 @@ import { fitDomain } from '../../lib/chart';
 import { formatDuration, formatUptime, groupCode, hostnameOf, relativeTime, savedDate, weekdayShort } from '../../lib/format';
 import { useHud } from '../../lib/hudStore';
 import { forgetMemory, memoryMatchLabel, MemoryOfflineError } from '../../lib/memoryLink';
+import { voiceCheckLabel } from '../../lib/voiceprint';
 import type {
   DiagnosticsData,
   EmailData,
@@ -480,11 +481,18 @@ const EMAIL_STATUS: Record<EmailData['status'], [string, string]> = {
 };
 
 export function ConfirmCode({ action, code }: { action: string; code: string }) {
+  const check = useHud((s) => s.voiceChecks[code]);
+  const voice = check ? voiceCheckLabel(check) : null;
   return (
     <div className="mail__code">
       {action}
       <b>{groupCode(code)}</b>
       <span className="mail__code-hint">pode falar os números de uma vez ou dígito por dígito</span>
+      {voice && (
+        <span className={`status-chip status-chip--${voice.tone} mail__voice`} role="status">
+          {voice.text}
+        </span>
+      )}
     </div>
   );
 }

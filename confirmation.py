@@ -27,6 +27,7 @@ ConfirmAction = Literal["email", "install", "screen", "calendar", "integration"]
 # Live às vezes entrega a chamada de ferramenta antes do texto final da fala.
 CONFIRMATION_WAIT_SECONDS = 3.0
 CONFIRMATION_POLL_SECONDS = 0.2
+VOICE_REFUSAL_KEY = "voice_refusal"
 
 CONFIRM_VERBS = {"confirmar", "confirma", "confirmo", "confirme"}
 # Palavras de apoio aceitas entre o verbo e o número ("confirmar o código 482913").
@@ -294,6 +295,21 @@ def last_user_message(context: Any) -> str | None:
     return None
 
 
+async def _voice_refusal(code: str) -> str | None:
+    """Voz do dono (voiceprint.py): a mensagem de recusa, ou None quando a voz confere ou não é conferida."""
+    from voiceprint import check_confirmation
+
+    verdict = await check_confirmation(code)
+    if verdict is None or verdict.accepted:
+        return None
+    return verdict.message
+
+
+def voice_refusal(context: Any) -> str | None:
+    """Por que a última confirmação foi recusada pela voz (None: não foi a voz)."""
+    return session_state(context).get(VOICE_REFUSAL_KEY)
+
+
 async def wait_for_user_confirmation(
     context: Any,
     action: ConfirmAction,
@@ -304,12 +320,20 @@ async def wait_for_user_confirmation(
 
     The transcript of the user's speech may land in the history a moment after the tool
     call, so this waits briefly for it. It only ever looks at the latest user message.
+    With the owner's voice on (voiceprint.py), the phrase must also be in the owner's voice;
+    when it is not, ``voice_refusal(context)`` says why.
     """
+    state = session_state(context)
+    state.pop(VOICE_REFUSAL_KEY, None)
     loop = asyncio.get_running_loop()
     deadline = loop.time() + (CONFIRMATION_WAIT_SECONDS if timeout is None else timeout)
     while True:
         heard = last_user_message(context)
         if parse_confirmation(heard, action) == code:
+            refusal = await _voice_refusal(code)
+            if refusal:
+                state[VOICE_REFUSAL_KEY] = refusal
+                return False, heard
             return True, heard
         if loop.time() >= deadline:
             return False, heard

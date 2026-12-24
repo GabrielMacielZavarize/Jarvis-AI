@@ -50,7 +50,8 @@ As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), 
 | `screen_assist.py` | Assistente de tela (TEL-31): lê seleção, janela ou cursor por UI Automation e explica com o Gemini |
 | `screen_watch.py` | Vigia de janela (OLH-35): lê o texto da janela vigiada no servidor do HUD e avisa erros novos pelos avisos proativos |
 | `dictation.py` | Modo ditado (DIT-29): transcrições da fala, comandos falados e teclado do MOU-20 |
-| `confirmation.py` | A frase "confirmar <código>", tolerante à transcrição de voz |
+| `confirmation.py` | A frase "confirmar <código>", tolerante à transcrição de voz, e a checagem da voz do dono quando ligada |
+| `voiceprint.py` | Voz do dono (VID-49): buffer das últimas falas (um `AudioInput` encadeado na sessão), impressão da voz pelo sherpa-onnx, `voz_dono.json`, a ferramenta `owner_voice` e o cadastro pelo terminal |
 | `memory.py` | Memória entre conversas (`memoria.json`), busca pelo sentido, filtro de segredos e painel |
 | `diary.py` | Diário das conversas (DIA-36): resumo no fim do link pelo Gemini, `diario.json`, busca por data e pelo sentido e painel |
 | `tasks.py` | Tarefas e notas (TAR-43): `tarefas.json`, prazos falados, ferramentas e as rotas `/api/tasks` |
@@ -98,7 +99,7 @@ E o HUD, em `web/src`:
 
 ## Arquivos locais
 
-Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `saude.db`, `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
+Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `voz_dono.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `saude.db`, `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
 
 ## Referências
 

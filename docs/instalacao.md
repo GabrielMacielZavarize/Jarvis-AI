@@ -40,6 +40,7 @@ O `requirements.txt` é um lock: traz todas as dependências, as diretas e as qu
 | --- | --- |
 | `requirements.in` | As dependências diretas, escritas à mão. Só leva um piso (`>=`) quando existe um motivo, comentado na linha. É esse que você edita |
 | `requirements.txt` | O lock gerado do `.in`. Não edite à mão |
+| `requirements-opcional.in` e `.txt` | Dependências opcionais (como o `sherpa-onnx` da [voz do dono](voz-do-dono.md)), no mesmo esquema: o `.in` à mão e o lock gerado com `uv pip compile requirements-opcional.in --universal --python-version 3.11 -o requirements-opcional.txt`. Só instale (`pip install -r requirements-opcional.txt`) se for usar o recurso |
 | `web/package-lock.json` | O mesmo para o Node. O `npm ci` instala exatamente o que está nele |
 
 O lock é universal: o mesmo arquivo vale para Windows, Linux e macOS, e os marcadores de plataforma continuam nele. O `pycaw` e o `comtypes` só entram no Windows (`; sys_platform == 'win32'`) e o `openwakeword` fica de fora no Linux (`; sys_platform != 'linux'`), porque ali ele exige o `tflite-runtime`, sem wheel para o Python 3.12. Para quem só quer instalar, nada muda: `python -m pip install -r requirements.txt` serve em qualquer sistema e instala só o que vale para o seu. Ele foi resolvido para o Python 3.11 ou mais novo: no 3.10 a trava cairia numa versão do `onnxruntime` sem pacote pronto, por isso o piso subiu de 3.10 para 3.11.
@@ -69,11 +70,12 @@ O Dependabot (`.github/dependabot.yml`) abre toda segunda-feira um PR por ecossi
 
 ### Auditoria
 
-O CI procura vulnerabilidades conhecidas nas versões travadas: `pip-audit` no `requirements.txt` (no Ubuntu e no Windows, porque cada um só enxerga os pacotes do próprio sistema) e `npm audit --omit=dev --audit-level=high` em `web/`. Para rodar no seu computador:
+O CI procura vulnerabilidades conhecidas nas versões travadas: `pip-audit` no `requirements.txt` e no `requirements-opcional.txt` (no Ubuntu e no Windows, porque cada um só enxerga os pacotes do próprio sistema) e `npm audit --omit=dev --audit-level=high` em `web/`. Para rodar no seu computador:
 
 ```bash
 python -m pip install pip-audit
 pip-audit -r requirements.txt --no-deps --disable-pip
+pip-audit -r requirements-opcional.txt --no-deps --disable-pip
 cd web && npm audit --omit=dev --audit-level=high
 ```
 

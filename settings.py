@@ -51,6 +51,8 @@ DEFAULT_CALENDAR_REMINDER_MINUTES = 10
 DEFAULT_QUIET_HOURS = "23:00-07:00"
 CLOCK_RANGE = re.compile(r"^\s*(\d{1,2})(?:[:h](\d{2}))?h?\s*(?:-|a|as|às|até|ate)\s*(\d{1,2})(?:[:h](\d{2}))?h?\s*$", re.IGNORECASE)
 DEFAULT_PRESENCE_AWAY_MINUTES = 5
+# Voz do dono (VID-49): cosseno mínimo entre a fala da confirmação e a voz cadastrada.
+DEFAULT_VOICE_ID_THRESHOLD = 0.5
 DEFAULT_CONTEXT_COOLDOWN_MINUTES = 30
 # Integrações MCP (MCP-32): quanto esperar cada servidor conectar quando o link abre.
 DEFAULT_MCP_TIMEOUT = 8.0
@@ -342,6 +344,9 @@ class Settings:
     presence_enabled: bool = False
     presence_away_minutes: float = DEFAULT_PRESENCE_AWAY_MINUTES
     presence_lock: bool = False
+    # VID-49: o código de confirmação só vale na voz cadastrada (voiceprint.py).
+    voiceprint_enabled: bool = False
+    voiceprint_threshold: float = DEFAULT_VOICE_ID_THRESHOLD
     lan_enabled: bool = False
     mcp_enabled: bool = False
     mcp_timeout: float = DEFAULT_MCP_TIMEOUT
@@ -518,6 +523,10 @@ class Settings:
                 240,
             ),
             presence_lock=_parse_bool(env_map.get("JARVIS_PRESENCE_LOCK"), "JARVIS_PRESENCE_LOCK", default=False),
+            voiceprint_enabled=_parse_bool(env_map.get("JARVIS_VOICE_ID"), "JARVIS_VOICE_ID", default=False),
+            voiceprint_threshold=_parse_number(
+                env_map.get("JARVIS_VOICE_ID_THRESHOLD"), "JARVIS_VOICE_ID_THRESHOLD", DEFAULT_VOICE_ID_THRESHOLD, 0.05, 0.99
+            ),
             lan_enabled=_parse_bool(env_map.get("JARVIS_LAN"), "JARVIS_LAN", default=False),
             mcp_enabled=_parse_bool(env_map.get("JARVIS_ENABLE_MCP"), "JARVIS_ENABLE_MCP", default=False),
             mcp_timeout=_parse_number(

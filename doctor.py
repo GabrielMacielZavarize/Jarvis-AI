@@ -131,6 +131,19 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("Calibre a sensibilidade com: python wake_word.py --test")
 
+    if settings.voiceprint_enabled:
+        from voiceprint import INSTALL_HINT, VoiceProfile, dependency_missing
+
+        enrolled = VoiceProfile.load() is not None
+        cadastro = "voz cadastrada" if enrolled else "SEM VOZ CADASTRADA"
+        print(f"Voz do dono (VID-49): ativada, {cadastro}, limiar {settings.voiceprint_threshold:.2f}")
+        if dependency_missing():
+            print(f"Aviso: falta o sherpa-onnx; as confirmações seguem sem conferir a voz. {INSTALL_HINT}")
+        elif not enrolled:
+            print("Aviso: sem voz cadastrada as confirmações seguem sem conferir a voz. Cadastre com: python jarvis.py --cadastrar-voz")
+    else:
+        print("Voz do dono (VID-49): desativada")
+
     if settings.mcp_enabled:
         import asyncio
 

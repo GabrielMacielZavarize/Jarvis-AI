@@ -47,6 +47,7 @@ Cada ferramenta do Jarvis tem um código de protocolo, que aparece no HUD (na pl
 | RED-45 | `network_speed` | Latência, download e upload da internet, com histórico | "Como está a minha internet?", "Testa a velocidade." |
 | BRF-46 | `daily_briefing` | Resumo do dia num painel: clima, próxima reunião, tarefas, lembretes, cotações e manchetes | "Como está o meu dia?", "Me dá o resumo do dia." |
 | FOC-47 | `focus_session` | Sessão de foco (Pomodoro) contada no servidor: continua com o HUD fechado, pausa quando você sai (presença), segura os avisos não críticos e avisa a troca de bloco por voz, HUD ou bandeja | "Começa um foco de 25 minutos.", "Quanto falta do foco?", "Encerra o foco." |
+| VID-49 | `owner_voice` | Voz do dono: cadastra a sua voz e, a partir daí, os códigos de confirmação só valem falados por ela. O painel da confirmação mostra se a voz foi verificada ([voz-do-dono.md](voz-do-dono.md)) | "Jarvis, aprende a minha voz.", "Minha voz está cadastrada?", "Esquece a minha voz." |
 | SAU-40 | Nenhuma (painel do HUD) | Histórico local de tempo de resposta, ativações, falhas e modelos, com sugestões de ajuste do `.env` | Abra o painel Saúde no HUD |
 
 A palavra de ativação (WAK-22) e o celular na rede de casa (LAN-26) não têm ferramenta de voz. Estão em [voz.md](voz.md#palavra-de-ativação) e [celular.md](celular.md).
@@ -75,6 +76,7 @@ A palavra de ativação (WAK-22) e o celular na rede de casa (LAN-26) não têm 
 | MCP | `JARVIS_ENABLE_MCP=true` e os servidores no `mcp.json` (veja [integracoes.md](integracoes.md)) |
 | FER | `JARVIS_TOOL_ROUTING=auto` (padrão) liga com mais de 60 ferramentas. `true` sempre, `false` nunca (veja [ferramentas-sob-demanda.md](ferramentas-sob-demanda.md)) |
 | SAU-40 | Vem ligado. `JARVIS_HEALTH=false` desliga (veja [saude.md](saude.md)) |
+| VID-49 | `JARVIS_VOICE_ID=true`, o `sherpa-onnx` instalado e a voz cadastrada (veja [voz-do-dono.md](voz-do-dono.md)) |
 
 ## Painéis, abas e atalhos de site
 

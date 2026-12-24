@@ -72,6 +72,7 @@ export const TOOL_LABELS: Record<string, string> = {
   remove_task: 'Apagando da lista',
   daily_briefing: 'Briefing do dia',
   focus_session: 'Sessão de foco',
+  owner_voice: 'Voz do dono',
   get_quotes: 'Cotações',
   convert_value: 'Conversão',
   network_speed: 'Teste da internet',
@@ -197,6 +198,7 @@ const PROTOCOL_TOOLS: Record<string, string[]> = {
   'RED-45': ['network_speed'],
   'BRF-46': ['daily_briefing'],
   'FOC-47': ['focus_session'],
+  'VID-49': ['owner_voice'],
 };
 
 const TOOL_CODES = new Map(

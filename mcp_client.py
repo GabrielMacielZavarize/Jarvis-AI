@@ -41,6 +41,7 @@ from confirmation import (
     normalize_code,
     session_state,
     spoken_digits,
+    voice_refusal,
     wait_for_user_confirmation,
 )
 from hud import show_card, tool_status
@@ -604,6 +605,8 @@ async def confirm_mcp_action(context: RunContext, code: str) -> str:
         return "Código de confirmação inválido. Nada foi executado."
     confirmed, _ = await wait_for_user_confirmation(context, "integration", expected)
     if not confirmed:
+        if refused := voice_refusal(context):
+            return refused
         logger.warning("Confirmação de integração rejeitada: a última fala não tinha a frase com o código.")
         return (
             "Bloqueado: a última fala do usuário não foi a confirmação com o código. "

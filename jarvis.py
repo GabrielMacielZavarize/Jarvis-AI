@@ -189,7 +189,16 @@ def main() -> int:
         action="store_true",
         help="Ícone na bandeja do Windows, com os logs em logs/jarvis.log (ou JARVIS_TRAY=true).",
     )
+    parser.add_argument(
+        "--cadastrar-voz",
+        action="store_true",
+        help="Cadastra a sua voz para os códigos de confirmação (VID-49) e sai. Feche o Jarvis antes.",
+    )
     args = parser.parse_args()
+    if args.cadastrar_voz:
+        import voiceprint
+
+        return voiceprint.main(["--enroll"])
 
     tray_on = tray.wanted(args.tray)
     if tray_on or sys.stdout is None:

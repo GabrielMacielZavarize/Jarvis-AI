@@ -51,6 +51,7 @@ from confirmation import (
     session_state,
     spoken_digits,
     strip_accents,
+    voice_refusal,
     wait_for_user_confirmation,
 )
 from hud import POINTER_TOPIC, send_screenshot, show_card, tool_status
@@ -2310,6 +2311,8 @@ async def confirm_screen_action(context: RunContext, code: str) -> str:
         return "Código de confirmação inválido. Nada foi feito."
     confirmed, _ = await wait_for_user_confirmation(context, "screen", expected)
     if not confirmed:
+        if refused := voice_refusal(context):
+            return refused
         logger.warning("[%s] Confirmação rejeitada: a última fala não tinha a frase com o código.", PROTOCOL)
         return (
             "Bloqueado: a última fala do usuário não foi a confirmação com o código. "

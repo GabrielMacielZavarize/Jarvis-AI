@@ -28,6 +28,17 @@ Com as ferramentas sob demanda ([ferramentas-sob-demanda.md](ferramentas-sob-dem
 
 Cada tipo pede a sua palavra: "instalação" para instalar, "clique" para o mouse ("confirmar clique 482913"), "agenda" ou "evento" para a agenda ("confirmar agenda 482913") e "integração" para as ferramentas MCP que escrevem ("confirmar integração 482913"). Uma frase não serve para a outra. Se a transcrição da sua fala chegar um instante atrasada, o Jarvis espera até 3 segundos por ela.
 
+## Voz do dono
+
+O código é falado em voz alta, então quem está no cômodo ouve. Com `JARVIS_VOICE_ID=true` e a voz cadastrada, a frase de confirmação também precisa ser dita pela voz do dono ([voz-do-dono.md](voz-do-dono.md)). Vale para todas as confirmações por código acima e só para elas.
+
+- O agente recorta a última fala (a da frase com o código) de um buffer de 30 segundos que fica só na memória, calcula a impressão da voz na CPU (sherpa-onnx, modelo CAM++) e compara com o cadastro. Nada sai do PC.
+- Voz abaixo do limiar (`JARVIS_VOICE_ID_THRESHOLD`, padrão 0,5): nada é feito, o Jarvis diz que não reconheceu a voz e o painel mostra "Voz não reconhecida". O código vale para nova tentativa por até 3 vezes ou 2 minutos; depois disso fica bloqueado e a ação precisa ser pedida de novo.
+- Trocar ou apagar o cadastro por voz exige a voz já cadastrada. Sem ela, só pelo terminal do PC.
+- O cadastro é um dado biométrico: só o vetor médio da voz, sem áudio, em `voz_dono.json` (fora do git). `python voiceprint.py --forget` apaga.
+- Sem cadastro, sem o `sherpa-onnx` ou sem o modelo, a confirmação funciona como antes, e o `doctor.py` avisa.
+- Não detecta gravação: uma gravação da sua voz tocada no cômodo pode passar. A trava é contra outra pessoa repetindo o código.
+
 ## Instalação de aplicativos
 
 Desligada por padrão (`JARVIS_ENABLE_APP_INSTALL=false`). Ligada, continua sem terminal livre:

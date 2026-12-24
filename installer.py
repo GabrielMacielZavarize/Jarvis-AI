@@ -37,6 +37,7 @@ from confirmation import (
     session_state,
     spoken_digits,
     strip_accents,
+    voice_refusal,
     wait_for_user_confirmation,
 )
 from hud import net_activity, show_card, tool_status
@@ -484,6 +485,8 @@ async def confirm_app_install(context: RunContext, code: str) -> str:
 
     confirmed, _ = await wait_for_user_confirmation(context, "install", expected_code)
     if not confirmed:
+        if refused := voice_refusal(context):
+            return refused
         logger.warning("Confirmação de instalação rejeitada: a última fala não tinha a frase com o código.")
         return (
             "Instalação bloqueada: a última fala do usuário não foi a confirmação com o código. "
