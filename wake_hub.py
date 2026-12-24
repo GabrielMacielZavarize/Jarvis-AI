@@ -434,12 +434,12 @@ def build_wake_router(
         require_detector(request)
         if not current_settings().wake_word_enabled:
             return {"accepted": False, "opened_browser": False}
-        if local_wake is not None and local_wake():
-            if on_wake is not None:
-                on_wake(body.word, body.score)
-            return {"accepted": True, "opened_browser": False, "local": True}
         word = (body.word or "").lower()
         word = word if word in WAKE_WORDS else None
+        if local_wake is not None and local_wake():
+            if on_wake is not None:
+                on_wake(word, body.score)
+            return {"accepted": True, "opened_browser": False, "local": True}
         persona = persona_for_wake(word, saved_persona() or DEFAULT_PERSONA, hub.detector_words)
         result = hub.trigger(body.score, word=word, persona=persona)
         if result["accepted"] and on_wake is not None:
