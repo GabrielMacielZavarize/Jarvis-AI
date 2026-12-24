@@ -203,11 +203,11 @@ Detalhes em [gestos.md](gestos.md#gestos-no-hud).
 
 Detalhes em [memoria-e-rotinas.md](memoria-e-rotinas.md#busca-pelo-sentido).
 
-- [ ] "Lembra que eu trabalho no Jarvis-AI à noite" e "lembra que eu prefiro lo-fi pra programar". O `memoria_vetores.json` aparece ao lado do projeto e não entra no `git status`.
+- [ ] "Lembra que eu trabalho no Jarvis-AI à noite" e "lembra que eu prefiro lo-fi pra programar". O `jarvis.db` aparece na [pasta de dados](dados.md), não na pasta do projeto.
 - [ ] "O que eu te falei do meu projeto?": o Jarvis responde com o Jarvis-AI e o painel Memória mostra "pelo sentido" com a nota.
 - [ ] "Do que eu gosto de ouvir?": vem o lo-fi. "Qual a capital da França?": nenhuma memória entra no painel.
 - [ ] `python memory.py --busca "do que eu gosto de ouvir?"` mostra as notas. Anote as das memórias certas e das sem relação; se ficarem perto do 0.6, ajuste `JARVIS_MEMORY_MIN_SIMILARITY`.
-- [ ] "Esquece o que eu falei do lo-fi": a memória e o vetor dela somem (o id não aparece mais no `memoria_vetores.json`).
+- [ ] "Esquece o que eu falei do lo-fi": a memória e o vetor dela somem (o id não aparece mais na tabela `memory_vectors`).
 - [ ] Desligue a internet e pergunte "qual é a minha reunião?": a busca por palavras responde normal.
 
 ## 17. Uma palavra por persona
@@ -287,11 +287,11 @@ Detalhes em [assistente-de-tela.md](assistente-de-tela.md#fica-de-olho-numa-jane
 
 Detalhes em [diario.md](diario.md). Precisa da `GOOGLE_API_KEY` e de `JARVIS_DIARY=true` (o padrão).
 
-- [ ] Converse uns minutos sobre um assunto (um bug do Jarvis-AI, por exemplo), deixe algo para depois e encerre o link. O `diario.json` aparece ao lado do projeto, com a entrada de hoje, e não entra no `git status`.
+- [ ] Converse uns minutos sobre um assunto (um bug do Jarvis-AI, por exemplo), deixe algo para depois e encerre o link. A entrada de hoje aparece no painel Diário (e na tabela `diary_entries` do `jarvis.db`).
 - [ ] Abra o link, pergunte só "que horas são?" e encerre: nenhuma entrada nova.
 - [ ] Abra de novo: "o que eu te pedi hoje?" responde com o pedido e o pendente, e o painel Diário mostra a conversa no dia.
 - [ ] "Onde paramos no projeto do Jarvis?" acha a conversa mesmo sem as mesmas palavras, com "pelo sentido" no painel.
-- [ ] Diga uma senha falsa na conversa ("minha senha do wifi é teste123") e encerre: ela não aparece no `diario.json`.
+- [ ] Diga uma senha falsa na conversa ("minha senha do wifi é teste123") e encerre: ela não aparece no diário.
 - [ ] "Esquece essa conversa" e encerre: nenhuma entrada nova. "Apaga o diário de hoje": as de hoje somem. O × do painel apaga uma só, depois do "Apagar?".
 - [ ] Com `JARVIS_DIARY=false`, encerre uma conversa longa: nada é gravado e o painel Protocolos não mostra o DIA-36.
 
@@ -397,7 +397,7 @@ Detalhes em [olho-de-deus.md](olho-de-deus.md). Os testes automáticos usam resp
 
 Detalhes em [dia-a-dia.md](dia-a-dia.md). As cotações, as manchetes e o teste de rede só foram testados com respostas falsas: é aqui que se confere de verdade.
 
-- [ ] "Jarvis, tenho que fechar o relatório até sexta" e "anota aí: comprar café": o painel Tarefas projeta a lista e o `tarefas.json` aparece na pasta do projeto, fora do `git status`.
+- [ ] "Jarvis, tenho que fechar o relatório até sexta" e "anota aí: comprar café": o painel Tarefas projeta a lista e nada aparece na pasta do projeto (fica no `jarvis.db` da pasta de dados).
 - [ ] "O que falta hoje?": ele lê as tarefas numeradas. "Já fiz a segunda": a tarefa some das abertas e aparece riscada.
 - [ ] Na área Dia a dia (tecla `2`), marque uma tarefa com o mouse, escreva outra no campo e apague uma nota no X. Recarregue a página: tudo continua igual.
 - [ ] "Anota aí: a senha do banco é 1234" é recusado com a explicação.
@@ -517,9 +517,9 @@ Os testes automáticos usam respostas falsas; aqui você consulta os serviços d
 
 Detalhes em [avisos.md](avisos.md#tarefas-do-dia) e [dia-a-dia.md](dia-a-dia.md#aviso-de-manhã). Os testes automáticos usam um relógio falso; aqui você confere com o relógio, a voz e a câmera de verdade. Com `JARVIS_PROACTIVE=true`, `JARVIS_ENABLE_DAY=true` e `python jarvis.py`.
 
-- [ ] Prepare a lista: "tenho que fechar o relatório até ontem" (ou uma tarefa com prazo passado), "tenho que ir ao dentista hoje" e "anota aí: ideia do painel". Para não esperar a manhã seguinte, troque o valor de `tasks_notice_day` no `lembretes.json` por `null` (ou apague a linha), numa hora entre 5h e 12h. Pode ser com o Jarvis ligado: o monitor lê o arquivo a cada minuto. Repita isso sempre que o item pedir para "zerar o `tasks_notice_day`".
+- [ ] Prepare a lista: "tenho que fechar o relatório até ontem" (ou uma tarefa com prazo passado), "tenho que ir ao dentista hoje" e "anota aí: ideia do painel". Para não esperar a manhã seguinte, apague o `tasks_notice_day` do `jarvis.db` ([como](dados.md#mexendo-no-banco-à-mão)), numa hora entre 5h e 12h. Pode ser com o Jarvis ligado: o monitor lê o banco a cada minuto. Repita isso sempre que o item pedir para "zerar o `tasks_notice_day`".
 - [ ] Com o link aberto, em até 1 minuto o Jarvis fala algo como "1 tarefa atrasada e 1 para hoje: fechar o relatório; ir ao dentista", sem ler a nota. O HUD mostra o aviso "Tarefas" e ele entra no registro de atividades.
-- [ ] Reinicie o `jarvis.py` no mesmo dia: o aviso não repete (o `lembretes.json` tem `tasks_notice_day` com a data de hoje).
+- [ ] Reinicie o `jarvis.py` no mesmo dia: o aviso não repete (o `jarvis.db` tem `tasks_notice_day` com a data de hoje).
 - [ ] Com o link fechado (diga "tchau, Jarvis" e zere o `tasks_notice_day`), o aviso aparece só no HUD: nada de bipe, o navegador não abre sozinho.
 - [ ] "Para de me avisar sobre tarefas", zere o `tasks_notice_day`: o aviso aparece só no HUD, sem voz. "Pode voltar a avisar sobre tarefas" desfaz.
 - [ ] Horário de silêncio: ponha um que cubra a hora atual (por exemplo `JARVIS_QUIET_HOURS` ou "horário de silêncio das 8h às 20h", de acordo com a hora) e zere o `tasks_notice_day`: nada é dito. Ao desligar o silêncio ("desliga o horário de silêncio"), o aviso sai em até 1 minuto.
@@ -530,12 +530,12 @@ Detalhes em [avisos.md](avisos.md#tarefas-do-dia) e [dia-a-dia.md](dia-a-dia.md#
 
 ## Foco integrado com presença, avisos e bandeja
 
-Detalhes em [dia-a-dia.md](dia-a-dia.md#foco-foc-47), [avisos.md](avisos.md#durante-o-foco) e [bandeja.md](bandeja.md#avisos-do-jarvis-na-bandeja). Os testes automáticos usam relógio falso, presença falsa e um ícone falso; aqui você confere com o relógio, a câmera, a voz e o Windows de verdade. Use `JARVIS_PROACTIVE=true`, `JARVIS_PRESENCE=true`, `JARVIS_ENABLE_CAMERA=true` e `pythonw jarvis.py --tray`, e apague o `foco.json` antes de começar se sobrou uma sessão.
+Detalhes em [dia-a-dia.md](dia-a-dia.md#foco-foc-47), [avisos.md](avisos.md#durante-o-foco) e [bandeja.md](bandeja.md#avisos-do-jarvis-na-bandeja). Os testes automáticos usam relógio falso, presença falsa e um ícone falso; aqui você confere com o relógio, a câmera, a voz e o Windows de verdade. Use `JARVIS_PROACTIVE=true`, `JARVIS_PRESENCE=true`, `JARVIS_ENABLE_CAMERA=true` e `pythonw jarvis.py --tray`, e encerre o foco ("encerra o foco") antes de começar se sobrou uma sessão.
 
 Servidor e HUD:
 
 - [ ] "Começa um foco de 2 minutos com pausa de 1, três blocos". O painel Foco e o chip do topo mostram "Foco 1/3" quase na hora. Recarregue a página, depois feche a aba e abra de novo: a contagem está onde devia (não reiniciou).
-- [ ] Reinicie o Jarvis pelo menu da bandeja no meio de um bloco: depois de subir, o HUD mostra a mesma sessão, com o tempo certo. O `foco.json` aparece na pasta do projeto e não vai para o `git status`.
+- [ ] Reinicie o Jarvis pelo menu da bandeja no meio de um bloco: depois de subir, o HUD mostra a mesma sessão, com o tempo certo. Nada aparece na pasta do projeto: a sessão fica no `jarvis.db`.
 - [ ] Feche o Jarvis por mais tempo que um bloco e suba de novo: a sessão está no bloco que o relógio manda e só a última troca é avisada.
 - [ ] Pelo painel, "Pular bloco" e "Encerrar" funcionam; por voz, "quanto falta do foco?" fala o tempo e "encerra o foco" tira o chip do topo na hora (até uns 3 segundos).
 - [ ] Abra o HUD em dois navegadores (ou no celular pareado): os dois mostram a mesma contagem, e "pula esse bloco" por voz muda os dois.
@@ -592,7 +592,7 @@ URLhaus (com a chave):
 Vigia de certificados (com `JARVIS_PROACTIVE=true`):
 
 - [ ] Ponha no `.env` `JARVIS_OSINT_WATCH_DOMAINS=expired.badssl.com` e suba o Jarvis (fora do horário de silêncio, com o link aberto): em até 1 minuto ele fala "Certificado HTTPS: expired.badssl.com está com o certificado vencido/inválido (...)". O HUD mostra o aviso "Certificado" e ele entra no registro de atividades.
-- [ ] Reinicie no mesmo dia: não repete. Troque `certs_check_day` no `lembretes.json` por `null` e ele confere de novo em até 1 minuto.
+- [ ] Reinicie no mesmo dia: não repete. Apague o `certs_check_day` do `jarvis.db` ([como](dados.md#mexendo-no-banco-à-mão)) e ele confere de novo em até 1 minuto.
 - [ ] Domínio com certificado em ordem (`github.com`): ele não diz nada, e `certs_check_day` passa a ter a data de hoje.
 - [ ] Um domínio seu com certificado a menos de 14 dias de vencer (ou, para testar, um de teste com validade curta): o aviso diz "vence em N dias".
 - [ ] Domínio que não existe (`nao-existe-jarvis-teste.com`): "não respondeu", depois de duas tentativas (leva uns segundos).
@@ -603,11 +603,11 @@ Vigia de certificados (com `JARVIS_PROACTIVE=true`):
 
 ## Aparelho novo no Wi-Fi e fila do foco
 
-Detalhes em [olho-de-deus.md](olho-de-deus.md#aparelho-novo-na-rede) e [avisos.md](avisos.md#aparelho-novo-no-wi-fi). Os testes automáticos usam saídas falsas do ARP (Windows e Linux) e relógio injetado; aqui fica o que só dá para ver na máquina e na rede de verdade. Antes de começar, apague o `rede_aparelhos.json` se existir.
+Detalhes em [olho-de-deus.md](olho-de-deus.md#aparelho-novo-na-rede) e [avisos.md](avisos.md#aparelho-novo-no-wi-fi). Os testes automáticos usam saídas falsas do ARP (Windows e Linux) e relógio injetado; aqui fica o que só dá para ver na máquina e na rede de verdade. Antes de começar, esqueça pelo HUD os aparelhos que sobraram de um teste anterior.
 
 Aprendizado (no `.env`: `JARVIS_PROACTIVE=true`, `JARVIS_OSINT_NETWORK=true`, `JARVIS_NETWORK_WATCH=true`):
 
-- [ ] Suba o Jarvis no Windows. Em até uns 5 minutos o `rede_aparelhos.json` aparece na pasta do projeto (e não aparece no `git status`) com o roteador e os aparelhos que o PC falou há pouco. Nenhum aviso sai.
+- [ ] Suba o Jarvis no Windows. Em até uns 5 minutos o painel "Minha rede" mostra o roteador e os aparelhos que o PC falou há pouco. Nenhum aviso sai.
 - [ ] No Windows, `arp -a` no prompt mostra as mesmas linhas (IP e endereço físico) que o arquivo guardou. Confira se há entradas de placas virtuais (WSL, VirtualBox, Docker, Hyper-V): elas aparecem como aparelhos? Anote.
 - [ ] Repita no Linux ou no WSL (`ip neigh show`), se tiver: o arquivo também é preenchido e as linhas `FAILED` não viram aparelho.
 - [ ] Em Wi-Fi com bastante gente, a tabela ARP do PC recém-ligado tem poucos aparelhos. Confira que, nos primeiros 30 minutos, quem foi aparecendo entrou sem aviso ("aprendendo", no painel do HUD) e que depois disso não houve falso aviso dos aparelhos de sempre. Anote quantos "novos" apareceram à toa.
@@ -631,16 +631,16 @@ HUD (área Olho de Deus, tecla `3`):
 
 - [ ] Com `JARVIS_OSINT_NETWORK=true` o painel "Aparelhos na rede" aparece; sem a variável ele some e `/api/osint/network/devices` responde 403 dizendo o motivo.
 - [ ] Os aparelhos novos vêm primeiro, marcados "novo". Dê um nome a um deles ("TV da sala") e salve: ele deixa de ser "novo", o nome aparece no painel e a consulta "Minha rede" mostra o nome ao lado do MAC. "É meu" marca sem dar nome. "Esquecer" tira da lista; na próxima leitura ele volta como novo e avisa.
-- [ ] Recarregue a página: os nomes continuam (estão no `rede_aparelhos.json`).
+- [ ] Recarregue a página: os nomes continuam (estão no `jarvis.db`).
 - [ ] Abra o HUD no celular pareado: o painel "Aparelhos na rede" mostra o erro "só pode ser acessada pelo próprio computador" e não lista nada.
 - [ ] Com `JARVIS_NETWORK_WATCH=false` o painel avisa que o aviso está desligado e como ligar. Com `JARVIS_NETWORK_WATCH=true` e `JARVIS_OSINT_NETWORK` ausente, o Jarvis recusa subir dizendo qual variável falta.
 
 Fila do foco depois de um reinício:
 
-- [ ] Comece um foco de 10 minutos. Marque um lembrete para daqui a 1 minuto e baixe um arquivo pelo navegador. Quando o lembrete vencer, nada fala; abra o `lembretes.json`: o lembrete saiu de `reminders` e está em `held`, junto com o aviso do download.
+- [ ] Comece um foco de 10 minutos. Marque um lembrete para daqui a 1 minuto e baixe um arquivo pelo navegador. Quando o lembrete vencer, nada fala; olhe o `jarvis.db`: o lembrete saiu de `reminders` e está em `held_notices`, junto com o aviso do download.
 - [ ] Reinicie o Jarvis (menu da bandeja, ou Ctrl+C e `python jarvis.py`) no meio do bloco: o `held` continua no arquivo e o foco continua de onde estava.
 - [ ] Encerre o foco ("encerra o foco"): o Jarvis fala o lembrete e o download, cada um uma vez, com "(chegou às HH:MM, durante o foco)", e o `held` fica vazio. Reinicie de novo: nada se repete.
-- [ ] Repita, desta vez fechando o Jarvis durante o bloco, esperando o bloco acabar (ou encerrando-o pelo `foco.json`) e só então subindo o Jarvis: os avisos saem logo que ele voltar. Se passou de um dia, o aviso diz "chegou em DD/MM às HH:MM".
+- [ ] Repita, desta vez fechando o Jarvis durante o bloco, esperando o bloco acabar (ou encerrando-o pelo HUD) e só então subindo o Jarvis: os avisos saem logo que ele voltar. Se passou de um dia, o aviso diz "chegou em DD/MM às HH:MM".
 - [ ] Um lembrete urgente continua falando na hora, durante o bloco, e não aparece no `held`.
 
 ## HUD mais leve (carregamento sob demanda)
@@ -697,3 +697,18 @@ Teclado e leitor de tela (NVDA ou Narrador no Windows, VoiceOver no Mac e no iPh
 - [ ] No Dia a dia, percorra tudo só com `Tab` e `Shift+Tab`: o foco passa por Tarefas, Foco, Cotações e Rede na ordem da tela, e cada controle mostra o contorno. Marque e desmarque uma tarefa: o leitor anuncia o resumo ("1 aberta…"). Comece um foco curto: o leitor anuncia a troca de bloco e não lê a contagem a cada segundo.
 - [ ] No Olho de Deus, consulte um IP: o leitor diz "Consultando…", o tipo reconhecido e depois quantos resultados há. Com o aviso de aparelho novo ligado, `Tab` nos botões da lista: cada um fala o nome do aparelho ("Esquecer Celular da Ana").
 - [ ] Abra e feche o link: o leitor diz "Link ativo, microfone aberto." e depois "Link inativo.".
+
+## Pasta de dados, backup e criptografia
+
+Detalhes em [dados.md](dados.md). Os testes automáticos rodam no Linux com o DPAPI falso; aqui fica o que só dá para ver no Windows de verdade. Faça um backup da pasta do projeto antes (copie os `*.json` pessoais para outro lugar).
+
+- [ ] Com os JSON antigos ainda na pasta do projeto, rode `python jarvis.py`. Ele mostra `[DADOS] Pasta de dados: C:\Users\...\AppData\Roaming\Jarvis` e a lista do que copiou. Na pasta do projeto, os originais viraram `.migrado`; o `migracao.log` da pasta nova lista cada um.
+- [ ] Peça "o que você sabe sobre mim?", "o que falta hoje?" e "quais lembretes eu tenho?": aparece tudo o que havia antes. Na pasta de dados, os JSON importados viraram `.importado` e existe o `jarvis.db`.
+- [ ] Abra o `google_token.json` da pasta de dados num editor: começa com `JARVIS-DPAPI1` e não dá para ler o token. "O que tenho hoje na agenda?" continua funcionando. O mesmo vale para o `presenca_rosto.json` (a presença continua reconhecendo você).
+- [ ] Copie o `google_token.json` para outra conta do Windows (ou outro PC) e aponte `JARVIS_DATA_DIR` para lá: a agenda pede um login novo, sem erro feio.
+- [ ] Com o Jarvis aberto, rode `python jarvis.py --backup` em outro terminal: o zip aparece em `backups\`. Peça uma tarefa nova por voz enquanto isso: nada trava.
+- [ ] Ainda com o Jarvis aberto, `python jarvis.py --restore <o zip>` se recusa ("Feche-o"). Feche o Jarvis, rode de novo, digite `SIM`: a tarefa nova some e o `backups\antes-de-restaurar-*.zip` aparece.
+- [ ] `JARVIS_BACKUP_DAILY=true` e `JARVIS_BACKUP_KEEP=2`: com o servidor de pé, um `jarvis-auto-*.zip` aparece em `backups\`. Mude a data do Windows dois dias para a frente (um por vez, esperando até uma hora): ficam só os dois mais novos.
+- [ ] `python doctor.py`: a seção "Dados" mostra a pasta, "íntegro" no `jarvis.db`, quantas memórias e tarefas há e o último backup.
+- [ ] `git clean -fdx` na pasta do projeto (com cuidado: apaga o `.env` e a `.venv` também) e um clone novo: depois de reinstalar, as memórias e as tarefas continuam lá.
+

@@ -45,7 +45,7 @@ Com os [avisos proativos](avisos.md#tarefas-do-dia) ligados (`JARVIS_PROACTIVE=t
 
 O que vale saber:
 
-- Tudo fica em `tarefas.json`, na pasta do projeto e fora do git. Nada vai para a nuvem.
+- Tudo fica no `jarvis.db`, na [pasta de dados](dados.md) e fora do git. Nada vai para a nuvem.
 - Repetir uma tarefa que já está aberta não duplica: só atualiza o prazo, se você disse um.
 - Tarefas feitas saem do arquivo depois de 14 dias.
 - Um texto com cara de senha ou token ("a senha do banco é...", "token: ...") é recusado: o arquivo é texto puro.
@@ -81,7 +81,7 @@ Quem já tem um `rotinas.json` mantém o "bom dia" que salvou; a troca só vale 
 
 Blocos de trabalho com pausas, no estilo Pomodoro: "começa um foco de 25 minutos", "foco de 50 com pausa de 10, três blocos", "quanto falta do foco?", "pula esse bloco", "encerra o foco".
 
-A contagem mora no **servidor do HUD** (`focus.py`), não na aba do navegador nem no agente de voz. Por isso ela anda com o HUD fechado, depois que o link fecha por silêncio e até depois de um "Reiniciar o Jarvis" da bandeja: o estado fica em memória e em `foco.json`, na pasta do projeto e fora do git. O arquivo é pequeno e não guarda nada além dos tempos e de onde a sessão está. Se o Jarvis ficou desligado por mais de um bloco, ao subir ele passa pelos blocos que venceram e avisa só a última troca.
+A contagem mora no **servidor do HUD** (`focus.py`), não na aba do navegador nem no agente de voz. Por isso ela anda com o HUD fechado, depois que o link fecha por silêncio e até depois de um "Reiniciar o Jarvis" da bandeja: o estado fica em memória e no `jarvis.db`, na [pasta de dados](dados.md). Ele não guarda nada além dos tempos e de onde a sessão está. Se o Jarvis ficou desligado por mais de um bloco, ao subir ele passa pelos blocos que venceram e avisa só a última troca.
 
 O HUD apenas mostra a sessão (o anel no painel, o chip na barra do topo, em qualquer área, que ao clique abre o Dia a dia) e manda os comandos do painel e da paleta (`Ctrl+K`, "Começar o foco" usa os tempos do painel). Recarregar a página não zera nada. Depois do último bloco de foco não há pausa: a sessão acaba.
 
@@ -115,7 +115,7 @@ Com a [presença](camera-e-presenca.md) ligada (`JARVIS_PRESENCE=true`, com a c�
 
 ### Avisos esperam o bloco
 
-Enquanto um bloco de foco corre (mesmo parado pela ausência), os avisos proativos que **não são críticos** esperam o fim do bloco: download concluído, CPU alta, disco, tarefas, lembrete comum e a bateria em 20%. Nem a notificação aparece. Quando o bloco acaba (a pausa começa, a sessão termina ou você encerra o foco), eles saem juntos, pelo caminho de sempre, com "(chegou às 14:02, durante o foco)" no fim. Continuam furando o foco: a bateria em 10%, o lembrete marcado como urgente e a troca de bloco do próprio foco. A fila de quem espera fica no `lembretes.json`: se o Jarvis reiniciar no meio do bloco, nada se perde. Detalhes em [avisos.md](avisos.md#durante-o-foco).
+Enquanto um bloco de foco corre (mesmo parado pela ausência), os avisos proativos que **não são críticos** esperam o fim do bloco: download concluído, CPU alta, disco, tarefas, lembrete comum e a bateria em 20%. Nem a notificação aparece. Quando o bloco acaba (a pausa começa, a sessão termina ou você encerra o foco), eles saem juntos, pelo caminho de sempre, com "(chegou às 14:02, durante o foco)" no fim. Continuam furando o foco: a bateria em 10%, o lembrete marcado como urgente e a troca de bloco do próprio foco. A fila de quem espera fica no `jarvis.db`: se o Jarvis reiniciar no meio do bloco, nada se perde. Detalhes em [avisos.md](avisos.md#durante-o-foco).
 
 A rotina "modo foco" ([memoria-e-rotinas.md](memoria-e-rotinas.md)) continua existindo e faz outra coisa: minimiza as janelas, baixa o volume e põe um timer. Dito sozinho, "modo foco" é a rotina; "foco de 25 minutos", "pomodoro" e "bloco de foco" são a sessão. Quem esconde os painéis é o "modo cinema" ([hud.md](hud.md)): "modo foco" só faz isso se não existir a rotina nem a sessão de foco.
 
@@ -131,7 +131,7 @@ Conversão de unidade é conta local, sem rede: comprimento, peso, volume, tempe
 
 ## Velocidade da internet (RED-45)
 
-"Como está a minha internet?", "testa a velocidade". Mede a latência (o tempo de abrir uma conexão com 1.1.1.1 e 8.8.8.8), o download e o upload nos servidores de teste da Cloudflare, e diz se está boa, razoável ou lenta. O painel Rede guarda as últimas 60 medições em `rede.json` (fora do git) e desenha a evolução do download.
+"Como está a minha internet?", "testa a velocidade". Mede a latência (o tempo de abrir uma conexão com 1.1.1.1 e 8.8.8.8), o download e o upload nos servidores de teste da Cloudflare, e diz se está boa, razoável ou lenta. O painel Rede guarda as últimas 60 medições no `jarvis.db` (fora do git) e desenha a evolução do download.
 
 - O teste gasta banda de verdade: até 25 MB de download e 4 MB de upload, com no máximo 7 segundos de download. Serve para saber se a rede está boa, não para medir o último megabit do plano.
 - Um teste por vez e, no mínimo, 20 segundos entre dois.
@@ -147,6 +147,6 @@ Conversão de unidade é conta local, sem rede: comprimento, peso, volume, tempe
 
 ## Arquivos
 
-- `tasks.py`, `quotes.py`, `netcheck.py` e `briefing.py` (que também tem a ferramenta do foco). O foco em si é o `focus.py`: a sessão, o `foco.json` e as rotas `/api/focus`.
+- `tasks.py`, `quotes.py`, `netcheck.py` e `briefing.py` (que também tem a ferramenta do foco). O foco em si é o `focus.py`: a sessão, o estado no `jarvis.db` e as rotas `/api/focus`.
 - `web/src/lib/day.ts`, `web/src/lib/focus.ts` e `web/src/hooks/useFocusSync.ts`; `web/src/components/DayView.tsx` e `web/src/components/cards/DayCards.tsx`.
 - Testes: `tests/test_day.py`, `tests/test_focus.py` (relógio injetável), `web/src/lib/focus.test.ts`, `web/src/lib/day.test.ts` e dois testes visuais em `web/e2e/hud.e2e.ts`.

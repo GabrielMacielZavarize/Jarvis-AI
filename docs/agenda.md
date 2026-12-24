@@ -16,7 +16,7 @@ O acesso é do tipo "app para computador": nenhuma senha vai para o `.env`, e o 
 3. Em APIs e serviços > Tela de consentimento OAuth (ou "Google Auth Platform"), escolha o tipo Externo e preencha o nome do app e o seu email. Em Público-alvo > Usuários de teste, adicione o seu Gmail. O app pode ficar "Em teste" para sempre, já que só você usa.
 4. Em Credenciais > Criar credenciais > ID do cliente OAuth, escolha App para computador e crie.
 5. Clique em Baixar JSON e salve como `google_credentials.json` na pasta do projeto, ao lado do `jarvis.py`.
-6. Rode `python calendar_tools.py --login`. O navegador abre, você escolhe a conta, passa pelo aviso "o Google não verificou este app" (Continuar, ou Avançado > Acessar Jarvis) e autoriza a agenda. O token vai para o `google_token.json` e se renova sozinho.
+6. Rode `python calendar_tools.py --login`. O navegador abre, você escolhe a conta, passa pelo aviso "o Google não verificou este app" (Continuar, ou Avançado > Acessar Jarvis) e autoriza a agenda. O token vai para o `google_token.json`, na [pasta de dados](dados.md), criptografado com o DPAPI no Windows, e se renova sozinho.
 
 Os dois arquivos estão no `.gitignore`. `python calendar_tools.py --hoje` testa a conexão, e `--logout` apaga o token (revogue também em [myaccount.google.com/permissions](https://myaccount.google.com/permissions)). A permissão pedida é só `calendar.events`, sem acesso a outros dados da conta.
 

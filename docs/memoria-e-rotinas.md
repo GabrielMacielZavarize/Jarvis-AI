@@ -4,7 +4,7 @@
 
 Protocolo MEM-23. Vem ligada (`JARVIS_ENABLE_MEMORY=false` desliga).
 
-Peça "lembra que eu prefiro lo-fi pra programar", "anota que minha reunião de segunda é às 9" ou "não esquece que eu moro em Criciúma". Cada fato vai para o `memoria.json` (na pasta do projeto, fora do git) com categoria (perfil, preferência, pessoas, trabalho, agenda ou outros) e data. No começo de cada conversa um resumo curto entra nas instruções do Jarvis, então ele já sabe seu nome, sua cidade e suas preferências.
+Peça "lembra que eu prefiro lo-fi pra programar", "anota que minha reunião de segunda é às 9" ou "não esquece que eu moro em Criciúma". Cada fato vai para o `jarvis.db`, na [pasta de dados](dados.md) (fora do git), com categoria (perfil, preferência, pessoas, trabalho, agenda ou outros) e data. No começo de cada conversa um resumo curto entra nas instruções do Jarvis, então ele já sabe seu nome, sua cidade e suas preferências.
 
 "O que você sabe sobre mim?" ou "qual é a minha reunião?" chamam o `recall`, e a lista aparece no painel Memória.
 
@@ -12,7 +12,7 @@ Peça "lembra que eu prefiro lo-fi pra programar", "anota que minha reunião de 
 
 O `recall` não precisa das mesmas palavras do fato. "O que eu te falei do meu projeto?" encontra "Trabalha no Jarvis-AI à noite" e "do que eu gosto de ouvir?" encontra "Prefere lo-fi para programar". Cada fato vira um vetor pelo modelo de embeddings do Gemini (com a mesma `GOOGLE_API_KEY`) e a pergunta é comparada com eles. Fato com a mesma palavra da pergunta continua aparecendo e vem primeiro.
 
-O vetor é calculado logo depois de guardar, sem atrasar a resposta, e fica no `memoria_vetores.json` (fora do git). As memórias que já existiam ganham vetor no começo da conversa seguinte. Fato editado à mão no `memoria.json` ganha vetor novo sozinho.
+O vetor é calculado logo depois de guardar, sem atrasar a resposta, e fica no mesmo `jarvis.db`. As memórias que já existiam ganham vetor no começo da conversa seguinte. Fato editado à mão no banco ganha vetor novo sozinho.
 
 No painel Memória, a busca mostra embaixo de cada item se ele veio "pelo sentido" ou "pelas palavras" e a semelhança com a pergunta.
 

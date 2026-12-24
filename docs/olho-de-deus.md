@@ -109,7 +109,7 @@ JARVIS_PROACTIVE=true
 
 Com `JARVIS_NETWORK_WATCH=true` sem `JARVIS_OSINT_NETWORK=true` (ou com o Olho de Deus desligado), o Jarvis recusa subir e diz qual variável falta. Sem `JARVIS_PROACTIVE=true` a lista do HUD funciona, mas nada lê a rede.
 
-- **Quem é um aparelho.** Cada um é identificado pelo MAC, não pelo IP (o IP muda de um dia para o outro). Eles ficam no `rede_aparelhos.json`, fora do git, com IP, nome, quando apareceu e quando foi visto por último. O arquivo não guarda mais nada; apague-o para recomeçar.
+- **Quem é um aparelho.** Cada um é identificado pelo MAC, não pelo IP (o IP muda de um dia para o outro). Eles ficam no `jarvis.db` (tabela `network_devices`, na [pasta de dados](dados.md)), com IP, nome, quando apareceu e quando foi visto por último. Não guarda mais nada; esqueça os aparelhos pelo HUD para recomeçar.
 - **Primeira vez.** O Jarvis aprende a rede em silêncio: tudo o que a tabela mostrar nos primeiros 30 minutos (contados da primeira leitura que trouxe algum aparelho) entra como conhecido, sem aviso. O prazo existe porque a tabela do PC ainda está se enchendo quando ele acaba de ligar, e só tem quem o PC falou há pouco. Depois disso, um MAC que não está no arquivo vira aviso, uma vez só, mesmo que o Jarvis reinicie.
 - **Endereço privado.** Celulares e notebooks modernos usam um MAC aleatório por rede (o bit "localmente administrado" do primeiro byte), e alguns trocam de endereço de tempos em tempos. O mesmo celular pode, então, parecer um aparelho novo mais de uma vez. Esses ficam marcados como "endereço privado" na lista e no aviso, e são avisados **em grupo e no máximo a cada 6 horas**: "2 aparelhos novos com endereço privado: ...". Os de MAC de fábrica avisam na hora (também em grupo, se vierem vários na mesma leitura). Um aparelho que você já nomeou ou marcou como seu não avisa, mesmo estando na fila.
 - **Dar nome.** Na área Olho de Deus do HUD (tecla `3`), o painel "Aparelhos na rede" (aparece com `JARVIS_OSINT_NETWORK=true`) lista os aparelhos, os ainda não revisados primeiro, marcados como "novo". Dê um nome ("TV da sala") e salve, ou clique em "É meu". "Esquecer" tira o aparelho da lista; se ele aparecer de novo, volta como novo. A consulta "Minha rede" passa a mostrar o nome ao lado do MAC.
@@ -154,6 +154,6 @@ Use domínios seus (ou que você administra). Aceita até 20, separados por vír
 - `web/src/lib/osint.ts`: o reconhecimento do tipo no campo, o SHA-1 da senha e os resultados da sessão.
 - `web/src/components/EyeView.tsx` e `web/src/components/cards/OsintCard.tsx`: a área e o painel do resultado.
 - `proactive.py` (`CertsMonitor`, `NetworkMonitor`): o vigia de certificados e o aviso de aparelho novo.
-- `netwatch.py`: o `rede_aparelhos.json`, o aprendizado, o endereço privado e as rotas do que o HUD edita.
+- `netwatch.py`: os aparelhos no `jarvis.db`, o aprendizado, o endereço privado e as rotas do que o HUD edita.
 - `web/src/lib/network.ts` e o painel "Aparelhos na rede" do `EyeView.tsx`.
 - Testes: `tests/test_osint.py`, `tests/test_netwatch.py` (aparelhos, com saídas falsas do ARP do Windows e do Linux), `tests/test_proactive.py` (vigia), `web/src/lib/osint.test.ts` e os testes visuais em `web/e2e/hud.e2e.ts`.

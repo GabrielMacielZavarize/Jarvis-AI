@@ -12,7 +12,7 @@ JARVIS_DOWNLOADS_DIR=            # opcional: outra pasta para vigiar (vazio = Do
 
 ### Lembretes com hora
 
-"Me lembra amanhã às 10h de ligar pro contador", "daqui a 2 horas me lembra de tirar a roupa da máquina", "segunda às 9", "dia 25 às 8", "hoje à noite". Os lembretes ficam no `lembretes.json` (fora do git) e sobrevivem a reinícios. Se o PC estava desligado na hora, o aviso sai quando o Jarvis voltar, dizendo o horário original.
+"Me lembra amanhã às 10h de ligar pro contador", "daqui a 2 horas me lembra de tirar a roupa da máquina", "segunda às 9", "dia 25 às 8", "hoje à noite". Os lembretes ficam no `jarvis.db`, na [pasta de dados](dados.md), e sobrevivem a reinícios. Se o PC estava desligado na hora, o aviso sai quando o Jarvis voltar, dizendo o horário original.
 
 "Quais lembretes eu tenho?" lista, também num painel do HUD. "Cancela o lembrete do contador" ou "desmarca o próximo" cancelam. Dizer que "é urgente" faz o lembrete falar mesmo no horário de silêncio.
 
@@ -48,7 +48,7 @@ Uma vez por dia, no primeiro momento útil da manhã, o Jarvis resume as [tarefa
 - fora do horário de silêncio. Se o silêncio vai até as 7h, o aviso sai depois das 7h;
 - com você na frente do PC, se a [presença](camera-e-presenca.md) estiver ligada com a câmera. Sem presença (ou com a câmera desligada), essa condição não existe e o aviso não trava.
 
-O primeiro momento útil do dia gasta o aviso, mesmo que não houvesse tarefa: uma tarefa anotada às 10h não vira aviso das 10h. O dia fica registrado no `lembretes.json`, então reiniciar o Jarvis não repete.
+O primeiro momento útil do dia gasta o aviso, mesmo que não houvesse tarefa: uma tarefa anotada às 10h não vira aviso das 10h. O dia fica registrado no `jarvis.db`, então reiniciar o Jarvis não repete.
 
 A prioridade é normal: com o link aberto o Jarvis fala; com o link fechado o aviso fica só no HUD (não abre o navegador nem acorda o Jarvis, tarefa não é urgência). O assunto é `tasks`: "para de me avisar sobre tarefas" silencia o assunto (continua no HUD, sem voz). O monitor só existe com `JARVIS_ENABLE_DAY=true` (o padrão), já que as tarefas fazem parte do [Dia a dia](dia-a-dia.md).
 
@@ -64,7 +64,7 @@ Avisa, num aviso só, os que vencem em menos de 14 dias ("loja.meusite.com.br ve
 
 - Prioridade normal para "vence em breve" (fala com o link aberto, HUD com o link fechado) e alta para inválido, vencido ou sem resposta (com o link fechado, acorda o Jarvis como um lembrete).
 - Espera o horário de silêncio acabar e, com a presença ligada, você estar na frente do PC. Sem internet no PC ele não conclui nada (para não acusar o seu site à toa) e tenta de novo em 10 minutos.
-- O dia da última conferência fica no `lembretes.json` (`certs_check_day`), então reiniciar o Jarvis não repete. Para conferir de novo no mesmo dia, troque esse valor por `null`.
+- O dia da última conferência fica no `jarvis.db` (`certs_check_day`), então reiniciar o Jarvis não repete. Para conferir de novo no mesmo dia, apague esse valor ([como](dados.md#mexendo-no-banco-à-mão)).
 - O assunto é `certs`: "para de me avisar sobre certificados" silencia a voz (continua no HUD).
 
 ### Aparelho novo no Wi-Fi
@@ -77,7 +77,7 @@ JARVIS_NETWORK_WATCH=true
 ```
 
 - **Só leitura.** O que ele lê é a tabela que o sistema já tem (`arp -a`, `ip neigh show`). Nenhum pacote vai para os aparelhos.
-- **Aprende em silêncio.** Nos primeiros 30 minutos depois da primeira leitura que mostrar algum aparelho, tudo entra como conhecido, sem aviso. Os aparelhos ficam no `rede_aparelhos.json` (fora do git), pelo MAC; reiniciar o Jarvis não repete aviso.
+- **Aprende em silêncio.** Nos primeiros 30 minutos depois da primeira leitura que mostrar algum aparelho, tudo entra como conhecido, sem aviso. Os aparelhos ficam no `jarvis.db` (fora do git), pelo MAC; reiniciar o Jarvis não repete aviso.
 - **Endereço privado.** Celulares usam um MAC aleatório (o bit "localmente administrado") e alguns trocam de tempos em tempos, então um celular seu pode parecer novo de novo. Esses aparecem à parte, "N aparelhos novos com endereço privado", num aviso só e no máximo a cada 6 horas, dizendo que pode ser um aparelho seu que trocou de endereço. Os de MAC de fábrica avisam na hora.
 - **Prioridade normal**: com o link aberto o Jarvis fala; com o link fechado fica só no HUD, nunca abre o navegador. Segue o horário de silêncio e espera o fim do bloco de foco. O assunto é `network` ("para de me avisar sobre a rede", "sobre os aparelhos" ou "sobre o wi-fi").
 - **Nomear.** No painel "Aparelhos na rede" da área Olho de Deus do HUD você dá nome ao aparelho ou marca como seu; um aparelho que você já revisou não avisa. O monitor só existe com `JARVIS_PROACTIVE=true`.
@@ -113,7 +113,7 @@ Enquanto um bloco de [foco](dia-a-dia.md#foco-foc-47) está correndo, o motor se
 
 - "Durante o bloco" vale também quando a contagem está parada pela ausência: você saiu, mas a sessão não acabou. Na pausa (o descanso), ao encerrar o foco e ao terminar a sessão, a espera acaba.
 - O aviso que esperou sai pelo caminho de sempre, decidido na hora da entrega: um lembrete alto com o link fechado abre o link nessa hora, e o horário de silêncio e os assuntos silenciados continuam valendo. Ele ganha "(chegou às 14:02, durante o foco)" no fim. Vários avisos saem juntos, na ordem em que chegaram, no máximo 30 (passando disso, os mais antigos caem).
-- Quem segura é o servidor, e a fila fica no `lembretes.json` (chave `held`), não só na memória: se o Jarvis for reiniciado no meio do bloco, o que esperava continua lá e sai quando o bloco acabar. Se o bloco acabou enquanto ele estava desligado, sai assim que ele voltar, com a data quando o aviso é de outro dia ("chegou em 12/11 às 14:02, durante o foco"). Cada aviso sai uma vez só: a fila é esvaziada na mesma gravação em que é lida.
+- Quem segura é o servidor, e a fila fica no `jarvis.db` (tabela `held_notices`), não só na memória: se o Jarvis for reiniciado no meio do bloco, o que esperava continua lá e sai quando o bloco acabar. Se o bloco acabou enquanto ele estava desligado, sai assim que ele voltar, com a data quando o aviso é de outro dia ("chegou em 12/11 às 14:02, durante o foco"). Cada aviso sai uma vez só: a fila é esvaziada na mesma gravação em que é lida.
 - Um lembrete comum que vence durante o foco também espera, e passa da lista de lembretes para a fila numa gravação só do mesmo arquivo, então não há instante em que ele não esteja em nenhum dos dois. Um bloco de 3 horas pode atrasar um lembrete em até 3 horas. Para um lembrete que não pode esperar, peça como urgente.
 - Se o disco recusar a gravação da fila, o aviso não espera: sai na hora, em vez de se perder.
 - Sem o foco rodando, ou com `JARVIS_ENABLE_DAY=false`, nada é segurado.
@@ -122,7 +122,7 @@ Enquanto um bloco de [foco](dia-a-dia.md#foco-foc-47) está correndo, o motor se
 
 "Para de me avisar sobre bateria" silencia o assunto, que continua aparecendo no HUD, sem voz. Os assuntos são bateria, desempenho (CPU e RAM), downloads, disco, lembretes, erros na tela, tarefas, foco, certificados e rede (aparelhos novos no Wi-Fi). "Por duas horas" põe prazo, e "pode voltar a avisar da bateria" desfaz.
 
-"Horário de silêncio das 22h às 6h" ou "desliga o horário de silêncio" mudam o horário. O que você fala vale mais que o `.env` e fica guardado no `lembretes.json`.
+"Horário de silêncio das 22h às 6h" ou "desliga o horário de silêncio" mudam o horário. O que você fala vale mais que o `.env` e fica guardado no `jarvis.db`.
 
 "O que você está vigiando?" resume tudo.
 
@@ -138,7 +138,7 @@ No Windows, com `JARVIS_PROACTIVE=true` e `python jarvis.py --rebuild`:
 
 1. Lembrete com o link aberto: "Jarvis, daqui a 2 minutos me lembra de beber água". Ele repete o horário. Fique quieto: até uns 7 s depois da hora ele fala o lembrete. Depois, "quais lembretes eu tenho?" deve mostrar a lista vazia.
 2. Lembrete com o link fechado: marque um para daqui a 3 minutos e encerre o link ("tchau, Jarvis"). Na hora, o HUD toca o bipe, conecta sozinho e a primeira fala é o lembrete, sem "Bom dia, senhor". Repita com a aba do HUD fechada: o navegador deve abrir sozinho.
-3. Reinício: marque um para daqui a 5 minutos, feche o `jarvis.py` (Ctrl+C) e suba de novo. O lembrete continua no `lembretes.json` e dispara. Se estiver desligado na hora, ele avisa ao voltar, dizendo "era para...".
+3. Reinício: marque um para daqui a 5 minutos, feche o `jarvis.py` (Ctrl+C) e suba de novo. O lembrete continua no `jarvis.db` e dispara. Se estiver desligado na hora, ele avisa ao voltar, dizendo "era para...".
 4. Cancelar: "me lembra amanhã às 10h de ligar pro contador" e depois "cancela o lembrete do contador".
 5. Carregador: no notebook, tire o carregador com o link aberto e ele fala "Carregador desconectado". Com o link fechado, só aparece o aviso no HUD, sem voz. Diga "para de me avisar sobre bateria", recoloque e tire de novo: só aparece no HUD.
 6. Download: baixe um PDF pelo Chrome e outro pelo Firefox. Deve vir um aviso por download, só depois de terminar (nada enquanto o `.crdownload` ou o `.part` existir).

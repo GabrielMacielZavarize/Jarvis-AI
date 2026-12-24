@@ -99,6 +99,19 @@ O token do Google Agenda (`google_token.json`) dá acesso à sua agenda, e o cad
 
 Um arquivo antigo, em texto puro, é lido e regravado protegido na primeira vez. `python calendar_tools.py --logout` e `python presence.py --forget` apagam o arquivo (e a entrada do cofre, se houver).
 
+## Mexendo no banco à mão
+
+Para ver ou mudar algo no `jarvis.db` (o que antes se fazia editando o JSON), qualquer programa de SQLite serve, como o [DB Browser for SQLite](https://sqlitebrowser.org/). Feche o Jarvis antes de gravar. Sem instalar nada, pelo Python do próprio Jarvis:
+
+```bash
+# o dia em que o aviso das tarefas já saiu (tasks_notice_day); certs_check_day é o do vigia de certificados
+python -c "import sqlite3,data_dir; c=sqlite3.connect(data_dir.root()/'jarvis.db'); print(c.execute('SELECT key, value FROM kv').fetchall())"
+# zera o tasks_notice_day (o aviso das tarefas sai de novo hoje)
+python -c "import sqlite3,data_dir; c=sqlite3.connect(data_dir.root()/'jarvis.db'); c.execute(\"DELETE FROM kv WHERE key='proactive.tasks_notice_day'\"); c.commit()"
+```
+
+As tabelas: `memories`, `memory_vectors`, `diary_entries`, `diary_vectors`, `tasks`, `reminders`, `held_notices` (avisos segurados no foco), `network_runs`, `network_devices` e `kv` (silêncio, horário de silêncio, `tasks_notice_day`, `certs_check_day`, a sessão de foco em `focus` e o aprendizado da rede).
+
 ## Problemas
 
 - **"O Google Agenda está com o token inválido" depois de restaurar em outro PC:** é o DPAPI fazendo o trabalho dele. Faça o login de novo.
