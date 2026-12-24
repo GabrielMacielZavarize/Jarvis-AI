@@ -35,8 +35,8 @@ import os
 import re
 import secrets
 import socket
+import sqlite3
 import ssl
-import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field, replace
@@ -48,14 +48,16 @@ from fastapi import APIRouter, HTTPException, Request
 from livekit.agents import RunContext, function_tool
 
 import netwatch
+import store
 import tasks as tasks_module
 from confirmation import strip_accents
+from data_dir import data_file
 from hud import show_card, tool_status
 from settings import Settings, parse_clock_range
 
 logger = logging.getLogger("jarvis-proactive")
 
-REMINDERS_FILE = Path(__file__).resolve().parent / "lembretes.json"
+REMINDERS_FILE = data_file("lembretes.json")
 API_PREFIX = "/api/proactive"
 
 Priority = Literal["low", "normal", "high", "critical"]
@@ -330,37 +332,6 @@ def format_window(window: tuple[int, int] | None) -> str:
 
 # ───────────────────────── arquivo ─────────────────────────
 
-_LOCK = threading.Lock()
-LOCK_WAIT_S = 3.0
-LOCK_STALE_S = 15.0
-
-
-@contextlib.contextmanager
-def _file_lock(path: Path) -> Iterator[None]:
-    """The agent worker (voice tools) and the HUD server (monitors) both write the file."""
-    lock = path.with_name(f"{path.name}.lock")
-    deadline = time.monotonic() + LOCK_WAIT_S
-    with _LOCK:
-        while True:
-            try:
-                fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.close(fd)
-                break
-            except FileExistsError:
-                with contextlib.suppress(OSError):
-                    if time.time() - lock.stat().st_mtime > LOCK_STALE_S:
-                        lock.unlink()  # sobrou de um processo que morreu
-                        continue
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"{lock.name} ocupado") from None
-                time.sleep(0.05)
-        try:
-            yield
-        finally:
-            with contextlib.suppress(OSError):
-                lock.unlink()
-
-
 def _path(path: Path | None) -> Path:
     return path or REMINDERS_FILE
 
@@ -410,18 +381,11 @@ def _valid_held(item: Any) -> dict[str, Any] | None:
     return None
 
 
-def _read(path: Path) -> tuple[dict[str, Any], bool]:
-    """(state, readable). A missing file is readable and empty."""
+def _parse(raw: Any) -> dict[str, Any] | None:
+    """The state from its JSON shape (the old ``lembretes.json``), keeping only valid items."""
     state = _empty_state()
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return state, True
-    except (OSError, ValueError):
-        logger.warning("Não consegui ler %s; ele será preservado como cópia antes de gravar.", path.name)
-        return state, False
     if not isinstance(raw, dict):
-        return state, False
+        return None
     reminders = raw.get("reminders")
     if isinstance(reminders, list):
         state["reminders"] = [item for item in (_valid_reminder(r) for r in reminders) if item]
@@ -442,35 +406,76 @@ def _read(path: Path) -> tuple[dict[str, Any], bool]:
     held = raw.get("held")
     if isinstance(held, list):
         state["held"] = [item for item in (_valid_held(entry) for entry in held) if item][-MAX_HELD:]
-    return state, True
+    return state
 
 
-def _write(path: Path, state: dict[str, Any], readable: bool) -> None:
-    if not readable and path.exists():
-        backup = path.with_name(f"{path.stem}.corrompido-{int(time.time())}{path.suffix}")
-        os.replace(path, backup)
-        logger.warning("%s estava ilegível e foi guardado em %s.", path.name, backup.name)
+# O agente (ferramentas de voz) e o servidor do HUD (monitores) gravam ao mesmo tempo: cada edição é
+# uma transação de escrita no jarvis.db, então um nunca apaga o que o outro acabou de gravar.
+SETTINGS_KEYS = ("muted", "quiet_hours", "tasks_notice_day", "certs_check_day")
+
+
+def _read(conn: sqlite3.Connection) -> dict[str, Any]:
+    raw: dict[str, Any] = {key: store.get_value(conn, f"proactive.{key}") for key in SETTINGS_KEYS}
+    raw["reminders"] = [dict(row) for row in conn.execute("SELECT id, text, due_at, created_at, urgent FROM reminders ORDER BY due_at")]
+    held = []
+    for row in conn.execute("SELECT arrived_at, notice FROM held_notices ORDER BY seq"):
+        with contextlib.suppress(ValueError):
+            held.append({"arrived_at": row["arrived_at"], "notice": json.loads(row["notice"])})
+    raw["held"] = held
+    return _parse(raw) or _empty_state()
+
+
+def _write(conn: sqlite3.Connection, state: dict[str, Any]) -> None:
     state["reminders"].sort(key=lambda item: item["due_at"])
-    temp = path.with_name(f"{path.name}.tmp")
-    temp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp, path)
+    conn.execute("DELETE FROM reminders")
+    conn.executemany(
+        "INSERT INTO reminders (id, text, due_at, created_at, urgent) VALUES (?, ?, ?, ?, ?)",
+        [(item["id"], item["text"], item["due_at"], item["created_at"], int(item["urgent"])) for item in state["reminders"]],
+    )
+    conn.execute("DELETE FROM held_notices")
+    conn.executemany(
+        "INSERT OR REPLACE INTO held_notices (notice_id, arrived_at, notice) VALUES (?, ?, ?)",
+        [(entry["notice"]["id"], entry["arrived_at"], json.dumps(entry["notice"], ensure_ascii=False)) for entry in state["held"]],
+    )
+    for key in SETTINGS_KEYS:
+        store.set_value(conn, f"proactive.{key}", state[key] or None)
+
+
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """The old ``lembretes.json``: its reminders and queue join what is in the database, its choices win."""
+    imported = _parse(raw)
+    if imported is None:
+        return False
+    state = _read(conn)
+    known = {item["id"] for item in state["reminders"]}
+    state["reminders"] += [item for item in imported["reminders"] if item["id"] not in known]
+    queued = {entry["notice"]["id"] for entry in state["held"]}
+    state["held"] = [*state["held"], *(entry for entry in imported["held"] if entry["notice"]["id"] not in queued)][-MAX_HELD:]
+    state["muted"] = {**state["muted"], **imported["muted"]}
+    for key in ("quiet_hours", "tasks_notice_day", "certs_check_day"):
+        if imported[key] is not None:
+            state[key] = imported[key]
+    _write(conn, state)
+    return True
+
+
+def _session(path: Path | None = None, *, write: bool = False) -> Any:
+    return store.legacy_session(_path(path), _import_json, write=write)
 
 
 @contextlib.contextmanager
 def _editing(path: Path | None) -> Iterator[dict[str, Any]]:
-    target = _path(path)
-    with _file_lock(target):
-        state, readable = _read(target)
+    with _session(path, write=True) as conn:
+        state = _read(conn)
         before = json.dumps(state, sort_keys=True)
         yield state
         if json.dumps(state, sort_keys=True) != before:
-            _write(target, state, readable)
+            _write(conn, state)
 
 
 def load_state(path: Path | None = None) -> dict[str, Any]:
-    target = _path(path)
-    with _LOCK:
-        return _read(target)[0]
+    with _session(path) as conn:
+        return _read(conn)
 
 
 def due_time(reminder: dict[str, Any]) -> dt.datetime:

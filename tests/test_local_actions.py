@@ -134,7 +134,9 @@ class ExecuteTests(unittest.TestCase):
                 result = run(Intent("reminder", "set", target="tirar a roupa", when="daqui a 20 minutos"))
                 self.assertTrue(result.ok, result.reply)
                 self.assertTrue(result.reply.startswith("Lembrete marcado para hoje"))
-                self.assertIn("tirar a roupa", path.read_text(encoding="utf-8"))
+                import proactive
+
+                self.assertEqual([item["text"] for item in proactive.load_state()["reminders"]], ["tirar a roupa"])
                 bad = run(Intent("reminder", "set", target="pagar", when="quando der"))
         self.assertEqual(bad.reply, "Não entendi o horário do lembrete.")
 

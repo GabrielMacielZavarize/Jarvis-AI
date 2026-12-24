@@ -40,6 +40,7 @@ from livekit.agents import RunContext, function_tool
 import win_desktop
 from hud import net_activity, send_screenshot, show_card, tool_status
 from vision import push_image_to_model
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-pc")
 
@@ -247,8 +248,8 @@ WEB_SERVICES = {
     "mercado livre": "https://www.mercadolivre.com.br",
 }
 
-SHORTCUTS_FILE = Path(__file__).resolve().parent / "atalhos.json"
-LAYOUTS_FILE = Path(__file__).resolve().parent / "layouts.json"
+SHORTCUTS_FILE = data_file("atalhos.json")
+LAYOUTS_FILE = data_file("layouts.json")
 
 KNOWN_FOLDERS = {
     # nome normalizado: (GUID do Known Folder do Windows, pasta padrão relativa ao home)

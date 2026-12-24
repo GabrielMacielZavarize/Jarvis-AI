@@ -22,10 +22,11 @@ from livekit.agents import RunContext, function_tool
 
 from hud import show_card, tool_status
 from settings import Settings
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-voice")
 
-VOICE_FILE = Path(__file__).resolve().parent / "voz.json"
+VOICE_FILE = data_file("voz.json")
 DEFAULT_VOICE = "Charon"
 
 # Vozes do Gemini Live (livekit.plugins.google.realtime.api_proto.Voice) com o estilo que o Google

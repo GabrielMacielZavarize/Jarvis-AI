@@ -12,10 +12,9 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import json
 import logging
-import os
 import socket
+import sqlite3
 import statistics
 import threading
 import time
@@ -27,12 +26,14 @@ import requests
 from fastapi import APIRouter, HTTPException, Request
 from livekit.agents import RunContext, function_tool
 
+import store
+from data_dir import data_file
 from hud import net_activity, show_card, tool_status
 
 logger = logging.getLogger("jarvis-netcheck")
 
 PROTOCOL = "RED-45"
-HISTORY_FILE = Path(__file__).resolve().parent / "rede.json"
+HISTORY_FILE = data_file("rede.json")
 MAX_HISTORY = 60
 PING_TARGETS = (("1.1.1.1", 443), ("8.8.8.8", 443))
 PING_ROUNDS = 3
@@ -118,26 +119,48 @@ def rate(result: dict[str, Any]) -> tuple[str, str]:
     return "ok", "Boa: sobra para vídeo, chamadas e downloads"
 
 
-def load_history(path: Path | None = None) -> list[dict[str, Any]]:
-    try:
-        raw = json.loads((path or HISTORY_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
+RUN_FIELDS = ("at", "ping_ms", "down_mbps", "up_mbps")
+
+
+def _number(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _insert_runs(conn: sqlite3.Connection, runs: list[Any]) -> None:
+    conn.executemany(
+        "INSERT INTO network_runs (at, ping_ms, down_mbps, up_mbps) VALUES (?, ?, ?, ?)",
+        [
+            (run["at"], _number(run.get("ping_ms")), _number(run.get("down_mbps")), _number(run.get("up_mbps")))
+            for run in runs
+            if isinstance(run, dict) and isinstance(run.get("at"), str)
+        ],
+    )
+    conn.execute("DELETE FROM network_runs WHERE seq NOT IN (SELECT seq FROM network_runs ORDER BY seq DESC LIMIT ?)", (MAX_HISTORY,))
+
+
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """O ``rede.json`` antigo entra no banco."""
     runs = raw.get("runs") if isinstance(raw, dict) else None
     if not isinstance(runs, list):
-        return []
-    kept = []
-    for run in runs:
-        if isinstance(run, dict) and isinstance(run.get("at"), str):
-            kept.append({key: run.get(key) for key in ("at", "ping_ms", "down_mbps", "up_mbps")})
-    return kept[-MAX_HISTORY:]
+        return False
+    _insert_runs(conn, runs)
+    return True
+
+
+def _session(path: Path | None = None, *, write: bool = False) -> Any:
+    return store.legacy_session(path or HISTORY_FILE, _import_json, write=write)
+
+
+def load_history(path: Path | None = None) -> list[dict[str, Any]]:
+    with _session(path) as conn:
+        rows = conn.execute("SELECT at, ping_ms, down_mbps, up_mbps FROM network_runs ORDER BY seq DESC LIMIT ?", (MAX_HISTORY,)).fetchall()
+    return [{key: row[key] for key in RUN_FIELDS} for row in reversed(rows)]
 
 
 def _save(runs: list[dict[str, Any]], path: Path | None = None) -> None:
-    target = path or HISTORY_FILE
-    temp = target.with_name(f"{target.name}.tmp")
-    temp.write_text(json.dumps({"version": 1, "runs": runs[-MAX_HISTORY:]}, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp, target)
+    with _session(path, write=True) as conn:
+        conn.execute("DELETE FROM network_runs")
+        _insert_runs(conn, runs[-MAX_HISTORY:])
 
 
 def card(history: list[dict[str, Any]]) -> dict[str, Any]:
@@ -167,10 +190,11 @@ def run_test(
         up = measure_upload(http) if down is not None else None
         result = {"at": now().isoformat(timespec="seconds"), "ping_ms": ping, "down_mbps": down, "up_mbps": up}
         _last_run = clock()
-        history = [*load_history(path), result]
+        history = [*load_history(path), result][-MAX_HISTORY:]
         try:
-            _save(history, path)
-        except OSError:
+            with _session(path, write=True) as conn:
+                _insert_runs(conn, [result])
+        except (OSError, sqlite3.Error, store.StoreError):
             logger.warning("Não deu para gravar o histórico da rede.", exc_info=True)
         return card(history)
     finally:

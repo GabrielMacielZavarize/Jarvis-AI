@@ -31,11 +31,10 @@ import hashlib
 import json
 import logging
 import math
-import os
 import re
 import secrets
+import sqlite3
 import sys
-import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,14 +43,16 @@ from typing import Any, Literal
 from livekit.agents import RunContext, function_tool
 
 from confirmation import CONFIRMATION_POLL_SECONDS, CONFIRMATION_WAIT_SECONDS, NUMBER_WORDS, is_question, speech_tokens, strip_accents
+import store
 from health import report as report_health
 from hud import show_card, tool_status
 from settings import DEFAULT_MEMORY_EMBEDDING_MODEL, DEFAULT_MEMORY_MIN_SIMILARITY, DEFAULT_MEMORY_TOP_K
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-memory")
 
-MEMORY_FILE = Path(__file__).resolve().parent / "memoria.json"
-VECTORS_FILE = Path(__file__).resolve().parent / "memoria_vetores.json"
+MEMORY_FILE = data_file("memoria.json")
+VECTORS_FILE = data_file("memoria_vetores.json")
 MEMORY_RPC_METHOD = "jarvis.memory"
 
 MAX_FACT_CHARS = 280
@@ -325,9 +326,6 @@ async def wait_for_user_request(
 
 # ───────────────────────── arquivo ─────────────────────────
 
-_LOCK = threading.Lock()
-
-
 def _path(path: Path | None) -> Path:
     return path or MEMORY_FILE
 
@@ -365,38 +363,39 @@ def _valid(item: Any) -> dict[str, str] | None:
     }
 
 
-def _read(path: Path) -> tuple[list[dict[str, str]], bool]:
-    """(memories, readable). A missing file is readable and empty."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return [], True
-    except (OSError, ValueError):
-        logger.warning("Não consegui ler %s; ele será preservado como cópia antes de gravar.", path.name)
-        return [], False
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """The old ``memoria.json`` goes into the database (ids already there are kept)."""
     items = raw.get("memories") if isinstance(raw, dict) else raw
     if not isinstance(items, list):
-        return [], False
-    return [memory for memory in (_valid(item) for item in items) if memory], True
+        return False
+    seq = store.next_seq(conn, "memories")
+    for memory in (_valid(item) for item in items):
+        if memory and _insert(conn, memory, seq):
+            seq += 1
+    return True
 
 
-def _write(path: Path, memories: list[dict[str, str]], readable: bool) -> None:
-    if not readable and path.exists():
-        backup = path.with_name(f"{path.stem}.corrompido-{int(time.time())}{path.suffix}")
-        os.replace(path, backup)
-        logger.warning("%s estava ilegível e foi guardado em %s.", path.name, backup.name)
-    temp = path.with_name(f"{path.name}.tmp")
-    temp.write_text(
-        json.dumps({"version": 1, "memories": memories}, ensure_ascii=False, indent=2),
-        encoding="utf-8",
+def _insert(conn: sqlite3.Connection, memory: dict[str, str], seq: int) -> bool:
+    cursor = conn.execute(
+        "INSERT OR IGNORE INTO memories (id, seq, fact, category, created_at) VALUES (?, ?, ?, ?, ?)",
+        (memory["id"], seq, memory["fact"], memory["category"], memory["created_at"]),
     )
-    os.replace(temp, path)
+    return cursor.rowcount > 0
+
+
+def _session(path: Path | None = None, *, write: bool = False) -> Any:
+    return store.legacy_session(_path(path), _import_json, write=write)
+
+
+def _read(conn: sqlite3.Connection) -> list[dict[str, str]]:
+    rows = conn.execute("SELECT id, fact, category, created_at FROM memories ORDER BY seq").fetchall()
+    return [{"id": row["id"], "fact": row["fact"], "category": row["category"], "created_at": row["created_at"]} for row in rows]
 
 
 def load_memories(path: Path | None = None) -> list[dict[str, str]]:
     """Every memory, oldest first, as {id, fact, category, created_at}."""
-    with _LOCK:
-        return _read(_path(path))[0]
+    with _session(path) as conn:
+        return _read(conn)
 
 
 def _now_iso(now: dt.datetime | None = None) -> str:
@@ -440,9 +439,8 @@ def add_memory(
     if reason:
         raise MemoryRefused(reason)
 
-    target = _path(path)
-    with _LOCK:
-        memories, readable = _read(target)
+    with _session(path, write=True) as conn:
+        memories = _read(conn)
         key = _plain(text)
         for memory in memories:
             if _plain(memory["fact"]) == key:
@@ -457,6 +455,7 @@ def add_memory(
             else:
                 replaced = found
                 memories = [memory for memory in memories if memory["id"] != found["id"]]
+                conn.execute("DELETE FROM memories WHERE id = ?", (found["id"],))
 
         if len(memories) >= MAX_MEMORIES:
             raise MemoryRefused(
@@ -473,8 +472,7 @@ def add_memory(
             "category": normalize_category(category, text),
             "created_at": _now_iso(now),
         }
-        memories.append(memory)
-        _write(target, memories, readable)
+        _insert(conn, memory, store.next_seq(conn, "memories"))
     if replaced:
         drop_vectors([replaced["id"]])
     return SaveResult(memory=memory, replaced=replaced, replace_missed=missed)
@@ -483,12 +481,9 @@ def add_memory(
 def remove_memories(ids: list[str], path: Path | None = None) -> list[dict[str, str]]:
     """Delete these ids (and their vectors); returns what was really removed."""
     wanted = {str(memory_id) for memory_id in ids if memory_id}
-    target = _path(path)
-    with _LOCK:
-        memories, readable = _read(target)
-        removed = [memory for memory in memories if memory["id"] in wanted]
-        if removed:
-            _write(target, [memory for memory in memories if memory["id"] not in wanted], readable)
+    with _session(path, write=True) as conn:
+        removed = [memory for memory in _read(conn) if memory["id"] in wanted]
+        conn.executemany("DELETE FROM memories WHERE id = ?", [(memory["id"],) for memory in removed])
     if removed:
         drop_vectors([memory["id"] for memory in removed])
     return removed
@@ -583,7 +578,6 @@ class EmbeddingConfig:
 
 EMBEDDINGS = EmbeddingConfig()
 _CLIENT: Any = None
-_VECTOR_LOCK = threading.Lock()
 _BACKGROUND: set[asyncio.Task[Any]] = set()
 
 
@@ -638,66 +632,69 @@ def _fact_key(fact: str) -> str:
     return hashlib.sha1(_plain(fact).encode("utf-8")).hexdigest()[:12]
 
 
-def _read_vector_file(path: Path) -> tuple[str | None, dict[str, dict[str, Any]]]:
-    """(model, {id: {"key", "vector"}}); a missing or broken file is just empty."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None, {}
+def _import_vector_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """The old ``memoria_vetores.json``: a broken one is only set aside (vectors are computed again)."""
     if not isinstance(raw, dict) or not isinstance(raw.get("items"), dict):
-        return None, {}
-    items = {
-        str(memory_id): item
-        for memory_id, item in raw["items"].items()
-        if isinstance(item, dict) and isinstance(item.get("vector"), list) and item["vector"]
-    }
-    return str(raw.get("model") or ""), items
-
-
-def _write_vector_file(path: Path, model: str | None, items: dict[str, dict[str, Any]]) -> None:
-    temp = path.with_name(f"{path.name}.tmp")
-    temp.write_text(
-        json.dumps({"version": 1, "model": model, "items": items}, separators=(",", ":")),
-        encoding="utf-8",
+        return False
+    model = str(raw.get("model") or "")
+    conn.executemany(
+        "INSERT OR IGNORE INTO memory_vectors (id, model, key, vector) VALUES (?, ?, ?, ?)",
+        [
+            (str(memory_id), model, str(item.get("key") or ""), store.pack_vector(item["vector"]))
+            for memory_id, item in raw["items"].items()
+            if isinstance(item, dict) and isinstance(item.get("vector"), list) and item["vector"]
+        ],
     )
-    os.replace(temp, path)
+    return True
+
+
+def _vector_session(path: Path | None = None, *, write: bool = False) -> Any:
+    return store.legacy_session(path or VECTORS_FILE, _import_vector_json, write=write)
+
+
+def _read_vectors(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """{id: {"model", "key", "vector"}} of every stored vector."""
+    return {
+        row["id"]: {"model": row["model"], "key": row["key"], "vector": store.unpack_vector(row["vector"])}
+        for row in conn.execute("SELECT id, model, key, vector FROM memory_vectors")
+    }
 
 
 def load_vectors(memories: list[dict[str, str]], path: Path | None = None) -> dict[str, list[float]]:
     """Vectors still valid for these memories (same model, same text), by memory id."""
-    with _VECTOR_LOCK:
-        model, stored = _read_vector_file(path or VECTORS_FILE)
-    if model != EMBEDDINGS.model:
-        return {}
+    with _vector_session(path) as conn:
+        stored = _read_vectors(conn)
     return {
         memory["id"]: stored[memory["id"]]["vector"]
         for memory in memories
-        if memory["id"] in stored and stored[memory["id"]].get("key") == _fact_key(memory["fact"])
+        if memory["id"] in stored
+        and stored[memory["id"]]["model"] == EMBEDDINGS.model
+        and stored[memory["id"]]["key"] == _fact_key(memory["fact"])
     }
 
 
 def drop_vectors(ids: list[str], path: Path | None = None) -> None:
     """Forgotten memories take their vectors with them, whatever model made them."""
-    wanted = set(ids)
-    target = path or VECTORS_FILE
-    with _VECTOR_LOCK:
-        model, stored = _read_vector_file(target)
-        if wanted & stored.keys():
-            _write_vector_file(target, model, {key: item for key, item in stored.items() if key not in wanted})
+    with _vector_session(path, write=True) as conn:
+        conn.executemany("DELETE FROM memory_vectors WHERE id = ?", [(str(memory_id),) for memory_id in ids])
 
 
 def _store_vectors(new: dict[str, dict[str, Any]], path: Path | None = None) -> None:
-    target = path or VECTORS_FILE
-    with _VECTOR_LOCK:
-        # Lido dentro da trava: uma memória esquecida enquanto a API respondia não ganha vetor.
-        alive = {memory["id"]: _fact_key(memory["fact"]) for memory in load_memories()}
-        model, stored = _read_vector_file(target)
-        items = {**(stored if model == EMBEDDINGS.model else {}), **new}
-        _write_vector_file(
-            target,
-            EMBEDDINGS.model,
-            {key: item for key, item in items.items() if alive.get(key) == item.get("key")},
+    with _vector_session(path, write=True) as conn:
+        # Lido na mesma transação: uma memória esquecida enquanto a API respondia não ganha vetor.
+        alive = {memory["id"]: _fact_key(memory["fact"]) for memory in _read(conn)}
+        conn.execute("DELETE FROM memory_vectors WHERE model != ?", (EMBEDDINGS.model,))
+        conn.executemany(
+            "INSERT INTO memory_vectors (id, model, key, vector) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET model = excluded.model, key = excluded.key, vector = excluded.vector",
+            [
+                (memory_id, EMBEDDINGS.model, item["key"], store.pack_vector(item["vector"]))
+                for memory_id, item in new.items()
+                if alive.get(memory_id) == item.get("key")
+            ],
         )
+        stale = [row["id"] for row in conn.execute("SELECT id, key FROM memory_vectors") if alive.get(row["id"]) != row["key"]]
+        conn.executemany("DELETE FROM memory_vectors WHERE id = ?", [(memory_id,) for memory_id in stale])
 
 
 def index_memories(
@@ -1150,7 +1147,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.reindex:
             count = index_memories(force=True)
-            print(f"{count} memória(s) com vetor novo em {VECTORS_FILE.name} (modelo {EMBEDDINGS.model}).")
+            print(f"{count} memória(s) com vetor novo em {store.db_for(VECTORS_FILE)} (modelo {EMBEDDINGS.model}).")
         if args.busca:
             _show_scores(args.busca)
     except Exception as exc:

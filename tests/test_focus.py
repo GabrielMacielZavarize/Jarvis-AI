@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import os
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -21,9 +23,20 @@ import focus
 import tray
 from focus import AWAY_GRACE_S, FocusSession, clean_config, spoken_left
 import proactive
+import store
 from proactive import Notice, ProactiveEngine, ReminderMonitor, add_reminder, load_state
 from server import create_app
 from tray import TrayController, TrayToasts
+
+
+def stored_focus(path: Path) -> dict | None:
+    """O estado do foco como outro processo o leria no jarvis.db."""
+    db = store.db_for(path)
+    if not db.exists():
+        return None
+    with contextlib.closing(sqlite3.connect(db)) as conn:
+        row = conn.execute("SELECT value FROM kv WHERE key = 'focus'").fetchone()
+    return json.loads(row[0]) if row else None
 
 T0 = 1_800_000_000.0
 MIN = 60.0
@@ -312,7 +325,7 @@ class FileTests(FocusCase):
     def test_the_file_has_no_secrets_and_is_plain_json(self) -> None:
         focus_session = self.session()
         focus_session.start({"work": 25, "rest": 5, "cycles": 4})
-        data = json.loads(self.path.read_text(encoding="utf-8"))
+        data = stored_focus(self.path)
         self.assertEqual(sorted(data), ["config", "session", "version"])
         self.assertEqual(sorted(data["session"]), ["cycle", "ends_at", "paused", "phase", "remaining_s", "running"])
 
@@ -508,7 +521,8 @@ class HeldQueueRestartTests(unittest.IsolatedAsyncioTestCase):
             Notice("battery", "high", "Bateria baixa", "Bateria em 18%.", id="b1"),
         ]
         self.assertEqual(await first.tick(), [])
-        self.assertTrue(self.path.exists())
+        with contextlib.closing(sqlite3.connect(store.db_for(self.path))) as conn:
+            self.assertEqual([row[0] for row in conn.execute("SELECT notice_id FROM held_notices ORDER BY seq")], ["d1", "b1"])
 
         # O Jarvis reinicia no meio do bloco: nada na memória, o foco ainda corre.
         second, hub, _ = self.boot()
@@ -703,7 +717,7 @@ class ServerFocusTests(FocusCase):
 
         started = client.post("/api/focus", json={"command": "start", "work": 10, "rest": 2, "cycles": 2}).json()
         self.assertEqual((started["running"], started["phase"], started["remaining_s"], started["cycles"]), (True, "work", 600, 2))
-        self.assertTrue(self.path.exists())
+        self.assertTrue(stored_focus(self.path)["session"]["running"])
 
         self.clock.advance(60)
         self.assertEqual(client.post("/api/focus", json={"command": "status"}).json()["remaining_s"], 540)

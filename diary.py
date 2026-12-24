@@ -24,11 +24,9 @@ import datetime as dt
 import hashlib
 import json
 import logging
-import os
 import re
 import secrets
-import threading
-import time
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -36,7 +34,9 @@ from typing import Any, Literal
 from livekit.agents import RunContext, function_tool
 
 import memory
+import store
 from confirmation import session_state, speech_tokens
+from data_dir import data_file
 from hud import show_card, tool_status
 from memory import (
     EMBEDDINGS,
@@ -55,7 +55,7 @@ from memory import (
 logger = logging.getLogger("jarvis-diario")
 
 PROTOCOL = "DIA-36"
-DIARY_FILE = Path(__file__).resolve().parent / "diario.json"
+DIARY_FILE = data_file("diario.json")
 DIARY_RPC_METHOD = "jarvis.diary"
 DEFAULT_MODEL = "gemini-3.8-flash"
 SKIP_KEY = "diary_skip"
@@ -92,7 +92,6 @@ class DiaryConfig:
 
 CONFIG = DiaryConfig()
 _CLIENT: Any = None
-_LOCK = threading.Lock()
 
 
 def configure(settings: Any) -> None:
@@ -400,75 +399,110 @@ def _valid(item: Any) -> dict[str, Any] | None:
     return entry
 
 
-def _read(path: Path) -> tuple[list[dict[str, Any]], bool]:
-    """(entries, readable). A missing file is readable and empty."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return [], True
-    except (OSError, ValueError):
-        logger.warning("Não consegui ler %s; ele será preservado como cópia antes de gravar.", path.name)
-        return [], False
+LIST_FIELDS = ("asked", "decided", "pending", "topics")
+
+
+def _insert(conn: sqlite3.Connection, entry: dict[str, Any], seq: int) -> bool:
+    cursor = conn.execute(
+        "INSERT OR IGNORE INTO diary_entries (id, seq, date, started_at, ended_at, title, asked, decided, pending, topics) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            entry["id"], seq, entry["date"], entry["started_at"], entry["ended_at"], entry["title"],
+            *(json.dumps(entry[field], ensure_ascii=False) for field in LIST_FIELDS),
+        ),
+    )
+    if cursor.rowcount and entry.get("vector") and entry.get("vector_model"):
+        _put_vector(conn, entry["id"], entry["vector_model"], entry.get("vector_key") or "", entry["vector"])
+    return cursor.rowcount > 0
+
+
+def _put_vector(conn: sqlite3.Connection, entry_id: str, model: str, key: str, vector: list[float]) -> None:
+    conn.execute(
+        "INSERT INTO diary_vectors (id, model, key, vector) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT (id) DO UPDATE SET model = excluded.model, key = excluded.key, vector = excluded.vector",
+        (entry_id, model, key, store.pack_vector(vector)),
+    )
+
+
+def _trim(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "DELETE FROM diary_entries WHERE id NOT IN (SELECT id FROM diary_entries ORDER BY seq DESC LIMIT ?)", (MAX_ENTRIES,)
+    )
+    conn.execute("DELETE FROM diary_vectors WHERE id NOT IN (SELECT id FROM diary_entries)")
+
+
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """The old ``diario.json`` (vectors inside the entries) goes into the database."""
     items = raw.get("entries") if isinstance(raw, dict) else raw
     if not isinstance(items, list):
-        return [], False
-    return [entry for entry in (_valid(item) for item in items) if entry], True
+        return False
+    seq = store.next_seq(conn, "diary_entries")
+    for entry in (_valid(item) for item in items):
+        if entry and _insert(conn, entry, seq):
+            seq += 1
+    _trim(conn)
+    return True
 
 
-def _write(path: Path, entries: list[dict[str, Any]], readable: bool) -> None:
-    if not readable and path.exists():
-        backup = path.with_name(f"{path.stem}.corrompido-{int(time.time())}{path.suffix}")
-        os.replace(path, backup)
-        logger.warning("%s estava ilegível e foi guardado em %s.", path.name, backup.name)
-    temp = path.with_name(f"{path.name}.tmp")
-    temp.write_text(json.dumps({"version": 1, "entries": entries}, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(temp, path)
+def _session(path: Path | None = None, *, write: bool = False) -> Any:
+    return store.legacy_session(_path(path), _import_json, write=write)
+
+
+def _read(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    vectors = {row["id"]: row for row in conn.execute("SELECT id, model, key, vector FROM diary_vectors")}
+    entries = []
+    for row in conn.execute("SELECT * FROM diary_entries ORDER BY seq"):
+        entry: dict[str, Any] = {key: row[key] for key in ("id", "date", "started_at", "ended_at", "title")}
+        for field in LIST_FIELDS:
+            try:
+                entry[field] = _str_list(json.loads(row[field]))
+            except ValueError:
+                entry[field] = []
+        vector = vectors.get(row["id"])
+        if vector is not None:
+            entry["vector"] = store.unpack_vector(vector["vector"])
+            entry["vector_model"] = vector["model"]
+            entry["vector_key"] = vector["key"]
+        entries.append(entry)
+    return entries
 
 
 def load_entries(path: Path | None = None) -> list[dict[str, Any]]:
     """Every diary entry, oldest first."""
-    with _LOCK:
-        return _read(_path(path))[0]
+    with _session(path) as conn:
+        return _read(conn)
 
 
 def add_entry(entry: dict[str, Any], path: Path | None = None) -> dict[str, Any]:
-    target = _path(path)
-    with _LOCK:
-        entries, readable = _read(target)
-        existing = {item["id"] for item in entries}
+    with _session(path, write=True) as conn:
+        existing = {row[0] for row in conn.execute("SELECT id FROM diary_entries")}
         entry_id = secrets.token_hex(3)
         while entry_id in existing:
             entry_id = secrets.token_hex(3)
         entry = {**entry, "id": entry_id}
-        entries.append(entry)
-        _write(target, entries[-MAX_ENTRIES:], readable)
+        valid = _valid(entry)
+        if valid:
+            _insert(conn, valid, store.next_seq(conn, "diary_entries"))
+        _trim(conn)
     return entry
 
 
 def remove_entries(ids: list[str], path: Path | None = None) -> list[dict[str, Any]]:
-    """Delete these ids (the vector lives inside the entry); returns what was really removed."""
+    """Delete these ids and their vectors; returns what was really removed."""
     wanted = {str(entry_id) for entry_id in ids if entry_id}
-    target = _path(path)
-    with _LOCK:
-        entries, readable = _read(target)
-        removed = [entry for entry in entries if entry["id"] in wanted]
-        if removed:
-            _write(target, [entry for entry in entries if entry["id"] not in wanted], readable)
+    with _session(path, write=True) as conn:
+        removed = [entry for entry in _read(conn) if entry["id"] in wanted]
+        for entry in removed:
+            conn.execute("DELETE FROM diary_entries WHERE id = ?", (entry["id"],))
+            conn.execute("DELETE FROM diary_vectors WHERE id = ?", (entry["id"],))
     return removed
 
 
 def _store_vectors(vectors: dict[str, list[float]], keys: dict[str, str], path: Path | None = None) -> None:
-    target = _path(path)
-    with _LOCK:
-        entries, readable = _read(target)
-        if not readable:
-            return
-        for entry in entries:
+    with _session(path, write=True) as conn:
+        for entry in _read(conn):
             if entry["id"] in vectors and keys.get(entry["id"]) == _entry_key(entry):
-                entry["vector"] = [round(value, 5) for value in vectors[entry["id"]]]
-                entry["vector_model"] = EMBEDDINGS.model
-                entry["vector_key"] = keys[entry["id"]]
-        _write(target, entries, readable)
+                _put_vector(conn, entry["id"], EMBEDDINGS.model, keys[entry["id"]], vectors[entry["id"]])
 
 
 # ───────────────────────── gravar a conversa ─────────────────────────

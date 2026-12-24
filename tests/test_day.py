@@ -449,8 +449,11 @@ class NetCheckTests(unittest.TestCase):
         history = netcheck.load_history()
         self.assertEqual(len(history), netcheck.MAX_HISTORY)
         self.assertEqual(len(netcheck.card(history)["history"]), 30)
+        self.assertTrue(netcheck.HISTORY_FILE.with_name("rede.json.importado").exists())
+        # Um rede.json estragado que aparecer depois fica de lado e não apaga o histórico do banco.
         netcheck.HISTORY_FILE.write_text("{quebrado", encoding="utf-8")
-        self.assertEqual(netcheck.load_history(), [])
+        self.assertEqual(netcheck.load_history(), history)
+        self.assertEqual(len(list(netcheck.HISTORY_FILE.parent.glob("rede.corrompido-*.json"))), 1)
         self.assertEqual(netcheck.card([]), {"last": None, "verdict": None, "history": []})
 
 

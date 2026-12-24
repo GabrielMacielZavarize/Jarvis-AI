@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import diary
 import memory
+import store
 from diary import (
     DIARY_RPC_METHOD,
     SKIP_KEY,
@@ -98,6 +101,14 @@ class DiaryTestCase(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(patcher.stop)
         self.show_card = self.patch_async("diary.show_card")
         self.patch_async("diary.tool_status")
+
+    def rows(self, sql: str, *params: object) -> list[tuple]:
+        """Reads jarvis.db directly, as another process would."""
+        db = store.db_for(self.path)
+        if not db.exists():
+            return []
+        with contextlib.closing(sqlite3.connect(db)) as conn:
+            return conn.execute(sql, params).fetchall()
 
     def patch_async(self, target: str) -> AsyncMock:
         patcher = patch(target, new_callable=AsyncMock)
@@ -245,7 +256,7 @@ class RecordConversationTests(DiaryTestCase):
 
         self.model.return_value = json.dumps({**SUMMARY, "trivial": True})
         self.assertIsNone(record_conversation(CONVERSATION, NOW))
-        self.assertFalse(self.path.exists())
+        self.assertEqual(self.rows("SELECT * FROM diary_entries"), [])
 
     def test_without_key_or_with_a_model_failure_nothing_is_written(self) -> None:
         with patch("diary.CONFIG", diary.DiaryConfig()):
@@ -261,9 +272,10 @@ class RecordConversationTests(DiaryTestCase):
 
         record_conversation(CONVERSATION, NOW)
 
-        [stored] = json.loads(self.path.read_text(encoding="utf-8"))["entries"]
-        self.assertEqual(stored["vector_model"], "embedding-falso")
-        self.assertTrue(stored["vector"])
+        [(entry_id, model, blob)] = self.rows("SELECT id, model, vector FROM diary_vectors")
+        self.assertEqual(entry_id, load_entries()[0]["id"])
+        self.assertEqual(model, "embedding-falso")
+        self.assertTrue(store.unpack_vector(blob))
         self.assertEqual(embedder.calls[0][1], "RETRIEVAL_DOCUMENT")
         self.assertIn("Bug do login no Jarvis-AI", embedder.calls[0][0][0])
 
@@ -298,7 +310,7 @@ class ShutdownTests(DiaryTestCase):
         await callbacks[0]()
 
         self.model.assert_not_called()
-        self.assertFalse(self.path.exists())
+        self.assertEqual(load_entries(), [])
 
     async def test_a_slow_model_does_not_hold_the_shutdown(self) -> None:
         ctx, callbacks = self.make_ctx()
@@ -354,7 +366,7 @@ class LookupTests(DiaryTestCase):
         self.assertTrue(result.startswith("Não entendi a data"))
 
     async def test_empty_diary(self) -> None:
-        self.path.unlink()
+        diary.remove_entries([item["id"] for item in load_entries()])
         result = await diary_lookup(saying(("user", "o que eu te pedi ontem?")), when="ontem")
         self.assertTrue(result.startswith("O diário está vazio"))
 
@@ -372,8 +384,7 @@ class LookupTests(DiaryTestCase):
         # Os vetores das entradas antigas foram calculados numa chamada só e ficaram no arquivo.
         documents = [texts for texts, task in embedder.calls if task == "RETRIEVAL_DOCUMENT"]
         self.assertEqual(len(documents), 1)
-        stored = json.loads(self.path.read_text(encoding="utf-8"))["entries"]
-        self.assertTrue(all(item["vector_model"] == "embedding-falso" for item in stored))
+        self.assertEqual(self.rows("SELECT model, COUNT(*) FROM diary_vectors GROUP BY model"), [("embedding-falso", 3)])
 
         embedder.calls.clear()
         await diary_lookup(saying(("user", "e do projeto?")), query="projeto jarvis-ai")

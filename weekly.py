@@ -32,12 +32,13 @@ import requests
 from fastapi import APIRouter, Request
 from livekit.agents import RunContext, function_tool
 
+from data_dir import data_file
 from hud import show_card, tool_status
 
 logger = logging.getLogger("jarvis-weekly")
 
 PROTOCOL = "SEM-50"
-WEEKLY_FILE = Path(__file__).resolve().parent / "semana.json"
+WEEKLY_FILE = data_file("semana.json")
 API_PATH = "/api/weekly"
 DAYS = 7
 KEEP_DAYS = 35

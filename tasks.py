@@ -12,13 +12,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import json
 import logging
-import os
 import re
 import secrets
+import sqlite3
 import threading
-import time
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
@@ -28,12 +26,14 @@ from fastapi import APIRouter, HTTPException, Request
 from livekit.agents import RunContext, function_tool
 from pydantic import BaseModel, Field
 
+import store
+from data_dir import data_file
 from hud import show_card, tool_status
 
 logger = logging.getLogger("jarvis-tasks")
 
 PROTOCOL = "TAR-43"
-TASKS_FILE = Path(__file__).resolve().parent / "tarefas.json"
+TASKS_FILE = data_file("tarefas.json")
 MAX_TEXT = 200
 MAX_ITEMS = 300
 # Feitas há mais tempo que isto saem do arquivo na próxima gravação.
@@ -160,32 +160,43 @@ def _valid(item: Any) -> dict[str, Any] | None:
     }
 
 
-def load_items(path: Path | None = None) -> list[dict[str, Any]]:
-    """Todos os itens, do mais antigo para o mais novo. Arquivo ausente ou ilegível: lista vazia."""
-    target = path or TASKS_FILE
-    try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
+def _insert(conn: sqlite3.Connection, item: dict[str, Any], seq: int) -> bool:
+    cursor = conn.execute(
+        "INSERT OR IGNORE INTO tasks (id, seq, kind, text, done, due, created_at, done_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (item["id"], seq, item["kind"], item["text"], int(item["done"]), item["due"], item["created_at"], item["done_at"]),
+    )
+    return cursor.rowcount > 0
+
+
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """O ``tarefas.json`` antigo entra no banco (ids que já estão lá ficam como estão)."""
     items = raw.get("items") if isinstance(raw, dict) else raw
     if not isinstance(items, list):
-        return []
-    return [valid for valid in (_valid(item) for item in items) if valid]
+        return False
+    seq = store.next_seq(conn, "tasks")
+    for item in (_valid(entry) for entry in items):
+        if item and _insert(conn, item, seq):
+            seq += 1
+    return True
+
+
+def _session(path: Path | None = None, *, write: bool = False) -> Any:
+    return store.legacy_session(path or TASKS_FILE, _import_json, write=write)
+
+
+def load_items(path: Path | None = None) -> list[dict[str, Any]]:
+    """Todos os itens, do mais antigo para o mais novo."""
+    with _session(path) as conn:
+        rows = conn.execute("SELECT id, kind, text, done, due, created_at, done_at FROM tasks ORDER BY seq").fetchall()
+    return [valid for valid in (_valid(dict(row)) for row in rows) if valid]
 
 
 def _save(items: list[dict[str, Any]], path: Path | None = None) -> None:
-    target = path or TASKS_FILE
-    if target.exists():
-        try:
-            json.loads(target.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            # Arquivo estragado: guarda uma cópia antes de escrever por cima.
-            backup = target.with_name(f"{target.stem}.corrompido-{int(time.time())}{target.suffix}")
-            os.replace(target, backup)
-            logger.warning("%s estava ilegível e foi guardado em %s.", target.name, backup.name)
-    temp = target.with_name(f"{target.name}.tmp")
-    temp.write_text(json.dumps({"version": 1, "items": items}, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp, target)
+    """Grava a lista inteira, na ordem dada (dentro da transação de quem leu, se houver)."""
+    with _session(path, write=True) as conn:
+        conn.execute("DELETE FROM tasks")
+        for seq, item in enumerate(items, start=1):
+            _insert(conn, item, seq)
 
 
 def _prune(items: list[dict[str, Any]], now: dt.datetime) -> list[dict[str, Any]]:
@@ -202,7 +213,7 @@ def add_item(text: str, kind: str = "task", due: dt.date | None = None, *, path:
         raise TaskError("Só existem tarefas e notas.")
     cleaned = clean_text(text)
     moment = now or _now()
-    with _lock:
+    with _lock, _session(path, write=True):
         items = [item for item in _prune(load_items(path), moment) if item]
         if sum(1 for item in items if not item["done"]) >= MAX_ITEMS:
             raise TaskError(f"Já são {MAX_ITEMS} itens abertos. Conclua ou apague alguns antes de anotar mais.")
@@ -227,7 +238,7 @@ def add_item(text: str, kind: str = "task", due: dt.date | None = None, *, path:
 
 
 def set_done(item_id: str, done: bool = True, *, path: Path | None = None, now: dt.datetime | None = None) -> dict[str, Any]:
-    with _lock:
+    with _lock, _session(path, write=True):
         items = [item for item in load_items(path) if item]
         item = next((item for item in items if item["id"] == item_id and item["kind"] == "task"), None)
         if item is None:
@@ -239,7 +250,7 @@ def set_done(item_id: str, done: bool = True, *, path: Path | None = None, now: 
 
 
 def remove_item(item_id: str, *, path: Path | None = None) -> dict[str, Any]:
-    with _lock:
+    with _lock, _session(path, write=True):
         items = [item for item in load_items(path) if item]
         item = next((item for item in items if item["id"] == item_id), None)
         if item is None:

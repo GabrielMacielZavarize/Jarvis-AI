@@ -18,10 +18,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-models")
 
-STATE_FILE = Path(__file__).with_name("modelos.json")
+STATE_FILE = data_file("modelos.json")
 
 # Pausa de cada tipo de falha, em segundos. "context" (sessão cheia, erro 1007) não é culpa do
 # modelo: a conversa recomeça nele mesmo, só com o texto do histórico.

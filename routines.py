@@ -48,10 +48,11 @@ from livekit.agents import RunContext, function_tool
 from confirmation import CONFIRMATION_POLL_SECONDS, CONFIRMATION_WAIT_SECONDS, last_user_message, session_state, speech_tokens, strip_accents
 from hud import show_card, tool_status
 from settings import Settings, load_settings
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-routines")
 
-ROUTINES_FILE = Path(__file__).resolve().parent / "rotinas.json"
+ROUTINES_FILE = data_file("rotinas.json")
 FILE_VERSION = 1
 MAX_ROUTINES = 30
 MAX_STEPS = 12

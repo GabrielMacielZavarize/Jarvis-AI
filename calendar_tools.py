@@ -20,7 +20,6 @@ import argparse
 import asyncio
 import datetime as dt
 import logging
-import os
 import re
 import sys
 import unicodedata
@@ -31,6 +30,7 @@ from zoneinfo import ZoneInfo
 
 from livekit.agents import RunContext, function_tool
 
+import secure_file
 from confirmation import (
     confirmation_phrase,
     new_code,
@@ -40,15 +40,16 @@ from confirmation import (
     voice_refusal,
     wait_for_user_confirmation,
 )
+from data_dir import config_file, data_file
 from hud import show_card, tool_status
 
 logger = logging.getLogger("jarvis-calendar")
 
 ROOT = Path(__file__).resolve().parent
 # Baixado do Google Cloud (ID do cliente OAuth do tipo "App para computador").
-CREDENTIALS_FILE = ROOT / "google_credentials.json"
+CREDENTIALS_FILE = config_file("google_credentials.json")
 # Criado pelo --login; renova sozinho. Apague (ou --logout) para desconectar.
-TOKEN_FILE = ROOT / "google_token.json"
+TOKEN_FILE = data_file("google_token.json")
 SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
 CALENDAR_ID = "primary"
 TZ_NAME = "America/Sao_Paulo"
@@ -429,9 +430,8 @@ def is_connected() -> bool:
 
 
 def _save_token(credentials: Any) -> None:
-    fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(credentials.to_json())
+    """Criptografado com o DPAPI no Windows; fora dele, cofre do sistema ou arquivo 0600 (secure_file.py)."""
+    secure_file.write_bytes(TOKEN_FILE, credentials.to_json().encode("utf-8"))
 
 
 def _load_credentials() -> Any:
@@ -442,8 +442,9 @@ def _load_credentials() -> Any:
     if not TOKEN_FILE.exists():
         raise CalendarNotConnected(f"O Google Agenda ainda não foi conectado. {LOGIN_HINT}")
     try:
-        credentials = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-    except (ValueError, OSError) as exc:
+        # Um token antigo, em texto puro, é lido e regravado criptografado.
+        credentials = Credentials.from_authorized_user_info(secure_file.read_json(TOKEN_FILE), SCOPES)
+    except (ValueError, OSError, secure_file.SecretError) as exc:
         raise CalendarNotConnected(f"O token do Google Agenda está inválido. {LOGIN_HINT}") from exc
     if credentials.valid:
         return credentials
@@ -1214,7 +1215,7 @@ def login() -> int:
 
 def logout() -> int:
     if TOKEN_FILE.exists():
-        TOKEN_FILE.unlink()
+        secure_file.delete(TOKEN_FILE)
         print("Token apagado: o Jarvis não acessa mais o Google Agenda deste computador.")
     else:
         print("Nenhum token salvo.")

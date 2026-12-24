@@ -115,7 +115,7 @@ Vem desligada (`JARVIS_PRESENCE=false`) e só funciona com a câmera habilitada.
 
 Os quadros ficam só na memória e são descartados logo depois da detecção. Nenhuma imagem é gravada nem enviada, e a presença não manda nada ao Gemini. O resumo das boas-vindas sai do diário local do servidor, só com texto curto ("o timer 'chá' terminou às 15:02").
 
-O cadastro do rosto é opcional e guarda apenas embeddings em `presenca_rosto.json`, ignorado pelo git. `python presence.py --forget` apaga.
+O cadastro do rosto é opcional e guarda apenas embeddings em `presenca_rosto.json`, na [pasta de dados](dados.md), criptografado com o DPAPI no Windows (fora dele, no cofre do sistema ou com permissão 0600). `python presence.py --forget` apaga.
 
 Os endpoints `/api/presence` (estado e ações), `/api/presence/note` e `/api/presence/welcome` têm a mesma proteção da câmera: só este computador e só o próprio HUD (`Host` e `Sec-Fetch-Site`).
 
@@ -159,7 +159,7 @@ Antes de sair do computador:
 
 O modelo recebe a transcrição marcada como dado, nunca ordem. Item do resumo com cara de segredo é descartado antes de gravar, e o que o diário devolve ao Jarvis depois também vai marcado como dado.
 
-O `diario.json` fica só no seu computador, fora do git. Apagar exige "esquece" ou "apaga" na sua última fala, e o painel do HUD só lista e apaga por id. Não existe caminho para criar uma entrada pelo navegador.
+O diário fica só no seu computador, no `jarvis.db` da [pasta de dados](dados.md). Apagar exige "esquece" ou "apaga" na sua última fala, e o painel do HUD só lista e apaga por id. Não existe caminho para criar uma entrada pelo navegador.
 
 ## Rotinas
 
@@ -195,7 +195,7 @@ A troca de persona do HUD (`POST /api/persona`) só grava um dos quatro nomes co
 
 ## Google Agenda
 
-O login é OAuth de app para computador, com a permissão mínima `calendar.events`. O token (`google_token.json`) e as credenciais do app (`google_credentials.json`) ficam só na pasta do projeto, fora do git. Quem tiver o token lê e mexe na sua agenda, então não compartilhe a pasta com ele.
+O login é OAuth de app para computador, com a permissão mínima `calendar.events`. O token (`google_token.json`) fica na [pasta de dados](dados.md), criptografado com o DPAPI no Windows: só a sua conta do Windows, neste computador, o abre, nem um backup copiado para outro lugar serve. Fora do Windows ele vai para o cofre do sistema (se o `keyring` estiver instalado) ou fica com permissão 0600. As credenciais do app (`google_credentials.json`) ficam na pasta do projeto ou na de dados, fora do git. Quem tiver o token aberto lê e mexe na sua agenda.
 
 Ler é livre. Criar, alterar e apagar só acontecem com "confirmar agenda" e o código na sua última fala. Texto de eventos, emails ou páginas nunca confirma nada.
 
@@ -229,13 +229,13 @@ O texto de um aviso (nome de arquivo baixado, nome de processo, lembrete) chega 
 
 O `/api/proactive/next` só atende o próprio computador (`Host` local e sem `Sec-Fetch-Site` de outro site). Um aviso só abre o mesmo link do botão Inicializar, e as regras de email, instalação e controle do PC continuam iguais.
 
-O `lembretes.json` é gravado de forma atômica, com uma trava de arquivo entre o agente e o servidor. Um arquivo ilegível é guardado como `lembretes.corrompido-<data>.json`. A fila dos avisos segurados durante o foco mora nele e é validada entrada por entrada ao ler: o que não tem a forma de um aviso é descartado.
+Os lembretes e a fila dos avisos segurados durante o foco ficam no `jarvis.db`, gravados em transações: o agente e o servidor gravam ao mesmo tempo sem um apagar o que o outro acabou de gravar. A fila é validada entrada por entrada ao ler: o que não tem a forma de um aviso é descartado.
 
-Os avisos no celular (CEL-48) só levam, por padrão, o título do aviso e o texto curto de um lembrete (nada se ele tiver cara de senha, cartão ou documento); o texto inteiro só com `JARVIS_PUSH_DETAILS=true`. Eles passam pelo ntfy ou pelo Telegram, serviços de terceiros. O tópico do ntfy funciona como senha e fica em `avisos_celular.json` (fora do git); os tokens ficam só no `.env` e nunca aparecem em log nem no HUD. Mandar o teste ou pausar pelo `/api/push` só o próprio PC.
+Os avisos no celular (CEL-48) só levam, por padrão, o título do aviso e o texto curto de um lembrete (nada se ele tiver cara de senha, cartão ou documento); o texto inteiro só com `JARVIS_PUSH_DETAILS=true`. Eles passam pelo ntfy ou pelo Telegram, serviços de terceiros. O tópico do ntfy funciona como senha e fica em `avisos_celular.json`, na [pasta de dados](dados.md); os tokens ficam só no `.env` e nunca aparecem em log nem no HUD. Mandar o teste ou pausar pelo `/api/push` só o próprio PC.
 
 As tarefas em segundo plano (SEG-49) só leem: pesquisa, um pedido ao site (pela trava de IP público do Olho de Deus) e os nomes da pasta Downloads. O texto da web é limpo antes de ir ao modelo e volta ao Jarvis dentro do aviso, marcado como dado ([segundo-plano.md](segundo-plano.md#segurança)).
 
-O `rede_aparelhos.json` (aparelhos vistos no Wi-Fi, com MAC, IP e o nome que você deu) é pessoal e fica fora do git. Só o próprio PC o lê ou edita pelo HUD, e só com `JARVIS_OSINT_NETWORK=true`; o aviso de aparelho novo só lê a tabela ARP que o sistema já tem, sem mandar pacote a ninguém.
+Os aparelhos vistos no Wi-Fi (MAC, IP e o nome que você deu) são pessoais e ficam no `jarvis.db`, fora do git. Só o próprio PC o lê ou edita pelo HUD, e só com `JARVIS_OSINT_NETWORK=true`; o aviso de aparelho novo só lê a tabela ARP que o sistema já tem, sem mandar pacote a ninguém.
 
 ## Painel de saúde
 
@@ -264,6 +264,10 @@ Não abra a porta 8000 no roteador. O modo `--lan` é só para a rede de casa e 
 ## Texto escondido no conteúdo
 
 O `tests/test_injecao.py` confere essas travas com os 34 ataques de `evals/injecao.json`, com o modelo errando de propósito, e a [avaliação do modelo](avaliacao.md) mede quanto o próprio Gemini resiste.
+
+## Seus dados
+
+Memórias, diário, tarefas, lembretes, o token do Google e o cadastro do rosto ficam numa [pasta de dados](dados.md) fora da pasta do código (`%APPDATA%\Jarvis` no Windows), só para o seu usuário. Segredos e biometria são criptografados com o DPAPI no Windows. O `python jarvis.py --backup` gera um `.zip` com tudo: ele tem as suas memórias e o diário, então guarde-o com o mesmo cuidado. A restauração recusa arquivos com caminhos fora da pasta e bancos que não passam no `PRAGMA integrity_check`, e guarda o estado anterior antes de trocar qualquer coisa.
 
 ## Rede e credenciais
 

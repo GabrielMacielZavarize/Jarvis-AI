@@ -40,12 +40,13 @@ from livekit.agents import RunContext, function_tool
 from pydantic import BaseModel, Field
 
 from confirmation import strip_accents
+from data_dir import data_file
 from hud import show_card, tool_status
 
 logger = logging.getLogger("jarvis-jobs")
 
 PROTOCOL = "SEG-49"
-JOBS_FILE = Path(__file__).resolve().parent / "segundo_plano.json"
+JOBS_FILE = data_file("segundo_plano.json")
 API_PATH = "/api/jobs"
 DEFAULT_MODEL = "gemini-3.8-flash"
 

@@ -73,6 +73,7 @@ OFFLINE_MODES = ("off", "auto", "on")
 # Modelos do faster-whisper para transcrever a fala sem internet; "small" entende bem o português.
 OFFLINE_STT_MODELS = ("tiny", "base", "small", "medium")
 DEFAULT_OFFLINE_STT_MODEL = "small"
+DEFAULT_BACKUP_KEEP = 7
 
 
 class SettingsError(ValueError):
@@ -450,6 +451,9 @@ class Settings:
     weekly_enabled: bool = False
     weekly_auto: bool = False
     weekly_time: int = 17 * 60
+    # Backup automático diário da pasta de dados (docs/dados.md), guardando os últimos ``backup_keep``.
+    backup_daily: bool = False
+    backup_keep: int = DEFAULT_BACKUP_KEEP
     allowed_emails: tuple[str, ...] = ()
     gmail_user: str | None = None
     gmail_app_password: str | None = None
@@ -645,6 +649,8 @@ class Settings:
             weekly_enabled=_parse_bool(env_map.get("JARVIS_WEEKLY"), "JARVIS_WEEKLY", default=False),
             weekly_auto=_parse_bool(env_map.get("JARVIS_WEEKLY_AUTO"), "JARVIS_WEEKLY_AUTO", default=False),
             weekly_time=_parse_clock(env_map.get("JARVIS_WEEKLY_TIME"), "JARVIS_WEEKLY_TIME", DEFAULT_WEEKLY_TIME),
+            backup_daily=_parse_bool(env_map.get("JARVIS_BACKUP_DAILY"), "JARVIS_BACKUP_DAILY", default=False),
+            backup_keep=int(_parse_number(env_map.get("JARVIS_BACKUP_KEEP"), "JARVIS_BACKUP_KEEP", DEFAULT_BACKUP_KEEP, 1, 90)),
             gmail_user=_clean_optional(env_map.get("GMAIL_USER")),
             gmail_app_password=_clean_optional(env_map.get("GMAIL_APP_PASSWORD")),
             livekit_url=_clean_optional(env_map.get("LIVEKIT_URL")),

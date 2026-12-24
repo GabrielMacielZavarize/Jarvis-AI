@@ -20,11 +20,9 @@ reinícios, então não dá para usar um relógio monotônico.
 from __future__ import annotations
 
 import asyncio
-import contextlib
-import json
 import logging
 import math
-import os
+import sqlite3
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -34,9 +32,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+import store
+from data_dir import data_file
+
 logger = logging.getLogger("jarvis-focus")
 
-FOCUS_FILE = Path(__file__).resolve().parent / "foco.json"
+FOCUS_FILE = data_file("foco.json")
 API_PATH = "/api/focus"
 
 DEFAULT_CONFIG = {"work": 25, "rest": 5, "cycles": 4}
@@ -78,6 +79,17 @@ def spoken_left(seconds: float) -> str:
     return f"{minutes} min" + (f" e {rest} s" if rest and minutes < 5 else "")
 
 
+STORE_KEY = "focus"
+
+
+def _import_json(conn: sqlite3.Connection, raw: Any) -> bool:
+    """O ``foco.json`` antigo vira o estado do foco no banco (o que estiver no arquivo vale)."""
+    if not isinstance(raw, dict):
+        return False
+    store.set_value(conn, STORE_KEY, raw)
+    return True
+
+
 class FocusSession:
     """A sessão e a regra de cada troca. Só é chamada do laço do servidor (sem threads)."""
 
@@ -103,16 +115,13 @@ class FocusSession:
         return self.path or FOCUS_FILE
 
     def _load(self) -> None:
-        target = self._file()
         try:
-            raw = json.loads(target.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return
-        except (OSError, ValueError):
-            self._set_aside(target)
+            with store.legacy_session(self._file(), _import_json) as conn:
+                raw = store.get_value(conn, STORE_KEY)
+        except (OSError, sqlite3.Error, store.StoreError):
+            logger.exception("Não consegui ler a sessão de foco do banco; começo do zero.")
             return
         if not isinstance(raw, dict):
-            self._set_aside(target)
             return
         self.config = clean_config(raw.get("config") if isinstance(raw.get("config"), dict) else None)
         session = raw.get("session")
@@ -132,13 +141,6 @@ class FocusSession:
         self.ends_at = 0.0 if paused else float(ends_at)
         self.remaining_s = float(remaining) if paused else 0.0
 
-    @staticmethod
-    def _set_aside(target: Path) -> None:
-        backup = target.with_name(f"{target.stem}.corrompido-{int(time.time())}{target.suffix}")
-        with contextlib.suppress(OSError):
-            os.replace(target, backup)
-            logger.warning("%s estava ilegível e foi guardado em %s.", target.name, backup.name)
-
     def _save(self) -> None:
         target = self._file()
         data = {
@@ -154,11 +156,10 @@ class FocusSession:
             },
         }
         try:
-            temp = target.with_name(f"{target.name}.tmp")
-            temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(temp, target)
-        except OSError:
-            logger.exception("Não consegui gravar %s: a sessão de foco vale só até o Jarvis fechar.", target.name)
+            with store.legacy_session(target, _import_json, write=True) as conn:
+                store.set_value(conn, STORE_KEY, data)
+        except (OSError, sqlite3.Error, store.StoreError):
+            logger.exception("Não consegui gravar a sessão de foco: ela vale só até o Jarvis fechar.")
 
     # --- estado ------------------------------------------------------------------------------------
 

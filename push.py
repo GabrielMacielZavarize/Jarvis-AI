@@ -42,12 +42,13 @@ from fastapi import APIRouter, HTTPException, Request
 from livekit.agents import RunContext, function_tool
 from pydantic import BaseModel
 
+from data_dir import data_file
 from hud import tool_status
 
 logger = logging.getLogger("jarvis-push")
 
 PROTOCOL = "CEL-48"
-PUSH_FILE = Path(__file__).resolve().parent / "avisos_celular.json"
+PUSH_FILE = data_file("avisos_celular.json")
 API_PATH = "/api/push"
 TELEGRAM_API = "https://api.telegram.org"
 TOPIC_PREFIX = "jarvis-"

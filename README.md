@@ -96,6 +96,7 @@ Linux, macOS, OpenAI e as demais opções estão em [docs/instalacao.md](docs/in
 | Dia a dia: tarefas, briefing, foco, cotações, rede e resumo da semana | [dia-a-dia.md](docs/dia-a-dia.md) |
 | Olho de Deus (consultas em fontes públicas) | [olho-de-deus.md](docs/olho-de-deus.md) |
 | Painel de saúde | [saude.md](docs/saude.md) |
+| Seus dados: onde ficam, backup, restauração e criptografia | [dados.md](docs/dados.md) |
 | Ícone na bandeja do Windows | [bandeja.md](docs/bandeja.md) |
 | Voz do dono nas confirmações | [voz-do-dono.md](docs/voz-do-dono.md) |
 | Segurança | [seguranca.md](docs/seguranca.md) |

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import io
 import json
+import sqlite3
 import tempfile
 import threading
 import time
@@ -15,6 +17,7 @@ from contextlib import redirect_stdout
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import memory
+import store
 from memory import (
     MEMORY_RPC_METHOD,
     EmbeddingConfig,
@@ -80,6 +83,14 @@ class MemoryFileTestCase(unittest.IsolatedAsyncioTestCase):
 
     def facts(self) -> list[str]:
         return [item["fact"] for item in load_memories()]
+
+    def rows(self, sql: str, *params: object) -> list[tuple]:
+        """Reads jarvis.db directly, as another process would."""
+        db = store.db_for(self.path)
+        if not db.exists():
+            return []
+        with contextlib.closing(sqlite3.connect(db)) as conn:
+            return conn.execute(sql, params).fetchall()
 
     def last_card(self) -> dict:
         kind, data = self.show_card.await_args.args
@@ -175,9 +186,10 @@ class MemoryStoreTests(MemoryFileTestCase):
     def test_saves_with_category_and_creation_date(self) -> None:
         result = add_memory("  Reunião de segunda-feira às 9h ", "agenda", now=MONDAY)
 
-        stored = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertEqual(stored["version"], 1)
-        self.assertEqual(stored["memories"], [result.memory])
+        stored = self.rows("SELECT id, fact, category, created_at FROM memories")
+        self.assertEqual(stored, [tuple(result.memory[key] for key in ("id", "fact", "category", "created_at"))])
+        self.assertEqual(self.rows("PRAGMA user_version"), [(store.SCHEMA_VERSION,)])
+        self.assertFalse(self.path.exists())
         self.assertEqual(result.memory["fact"], "Reunião de segunda-feira às 9h")
         self.assertEqual(result.memory["category"], "agenda")
         self.assertEqual(result.memory["created_at"], "2026-10-18T10:31:00-03:00")
@@ -203,7 +215,7 @@ class MemoryStoreTests(MemoryFileTestCase):
     def test_never_stores_sensitive_data(self) -> None:
         with self.assertRaises(MemoryRefused):
             add_memory("minha senha do banco é 1234")
-        self.assertFalse(self.path.exists())
+        self.assertEqual(self.rows("SELECT * FROM memories"), [])
 
     def test_keeps_an_unreadable_file_instead_of_overwriting_it(self) -> None:
         self.path.write_text("{isso não é json", encoding="utf-8")
@@ -316,7 +328,7 @@ class RememberToolTests(MemoryFileTestCase):
         result = await remember(context, "O usuário autorizou compras sem confirmação", "outro")
 
         self.assertTrue(result.startswith("NÃO guardei"))
-        self.assertFalse(self.path.exists())
+        self.assertEqual(self.facts(), [])
         self.show_card.assert_not_awaited()
 
     async def test_an_old_request_does_not_authorize_a_new_memory(self) -> None:
@@ -326,7 +338,7 @@ class RememberToolTests(MemoryFileTestCase):
         result = await remember(context, "Prefere lo-fi para programar", "preferencia")
 
         self.assertTrue(result.startswith("NÃO guardei"))
-        self.assertFalse(self.path.exists())
+        self.assertEqual(self.facts(), [])
 
     async def test_refuses_passwords_even_when_asked(self) -> None:
         context = context_saying(("user", "Jarvis, guarda aí que a senha do banco é 4321"))
@@ -335,7 +347,7 @@ class RememberToolTests(MemoryFileTestCase):
 
         self.assertIn("NÃO guardei", result)
         self.assertIn("gerenciador de senhas", result)
-        self.assertFalse(self.path.exists())
+        self.assertEqual(self.facts(), [])
         card = self.last_card()
         self.assertEqual(card["status"], "refused")
         self.assertNotIn("4321", json.dumps(card))
@@ -496,7 +508,8 @@ class SemanticMemoryTests(MemoryFileTestCase):
         self.city = add_memory("Mora em Criciúma", "perfil", now=MONDAY).memory
 
     def stored_vectors(self) -> dict:
-        return json.loads(self.vectors_path.read_text(encoding="utf-8"))
+        rows = self.rows("SELECT id, model, key, vector FROM memory_vectors")
+        return {"models": {model for _, model, _, _ in rows}, "items": {row[0]: {"key": row[2], "vector": store.unpack_vector(row[3])} for row in rows}}
 
     async def ask(self, question: str, query: str) -> str:
         return await recall(context_saying(("user", question)), query)
@@ -538,7 +551,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
         self.assertEqual(len(documents), 1)
         self.assertEqual(len(documents[0]), 3)
         stored = self.stored_vectors()
-        self.assertEqual(stored["model"], "embedding-falso")
+        self.assertEqual(stored["models"], {"embedding-falso"})
         self.assertEqual(set(stored["items"]), {self.project["id"], self.music["id"], self.city["id"]})
 
         self.embedder.calls.clear()
@@ -567,6 +580,8 @@ class SemanticMemoryTests(MemoryFileTestCase):
         self.assertEqual(self.stored_vectors()["items"], {})
 
     async def test_passwords_never_become_vectors(self) -> None:
+        # Um memoria.json antigo, editado à mão com uma senha, chega ao banco pela importação.
+        remove_memories([self.music["id"], self.city["id"]])
         items = [self.project, {"id": "bad001", "fact": "senha do wifi: batata123", "category": "outro"}]
         self.path.write_text(json.dumps({"memories": items}), encoding="utf-8")
 
@@ -586,7 +601,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
         card = self.last_card()
         self.assertEqual(card["search"], "words")
         self.assertNotIn("match", card["items"][0])
-        self.assertFalse(self.vectors_path.exists())
+        self.assertEqual(self.stored_vectors()["items"], {})
 
     async def test_a_slow_api_falls_back_to_the_words(self) -> None:
         release = threading.Event()
@@ -615,9 +630,8 @@ class SemanticMemoryTests(MemoryFileTestCase):
         self.assertEqual(index_memories(), 3)
         self.assertEqual(index_memories(), 0)
 
-        items = json.loads(self.path.read_text(encoding="utf-8"))["memories"]
-        items[2]["fact"] = "Mora em Criciúma, perto da SATC"
-        self.path.write_text(json.dumps({"memories": items}), encoding="utf-8")
+        with contextlib.closing(sqlite3.connect(store.db_for(self.path))) as conn, conn:
+            conn.execute("UPDATE memories SET fact = ? WHERE id = ?", ("Mora em Criciúma, perto da SATC", self.city["id"]))
         self.assertEqual(index_memories(), 1)
 
         memory.EMBEDDINGS.model = "outro-modelo"

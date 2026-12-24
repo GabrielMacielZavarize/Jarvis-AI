@@ -26,7 +26,6 @@ import argparse
 import asyncio
 import datetime as dt
 import importlib.util
-import json
 import logging
 import sys
 import threading
@@ -40,12 +39,14 @@ from typing import Any, Literal, Protocol
 import numpy as np
 from livekit.agents import RunContext, function_tool
 
+import secure_file
 from confirmation import last_user_message, speech_tokens
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-voiceprint")
 
 ROOT = Path(__file__).resolve().parent
-PROFILE_PATH = ROOT / "voz_dono.json"
+PROFILE_PATH = data_file("voz_dono.json")
 MODELS = ROOT / ".cache" / "models"
 SPEAKER_MODEL = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
@@ -197,17 +198,19 @@ class VoiceProfile:
             "samples": self.samples,
             "embedding": np.round(self.embedding, 6).tolist(),
         }
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data), encoding="utf-8")
-        temporary.replace(path)
+        # Biometria: criptografada com o DPAPI no Windows; fora dele, cofre do sistema ou arquivo 0600.
+        secure_file.write_json(path, data)
 
     @classmethod
     def load(cls, path: Path | None = None, model: str | None = None) -> VoiceProfile | None:
         path = path or PROFILE_PATH
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = secure_file.read_json(path)
             embedding = _unit(np.asarray(data["embedding"], dtype=np.float32))
         except FileNotFoundError:
+            return None
+        except secure_file.SecretError as exc:
+            logger.warning("Cadastro da voz não abre aqui (%s); refaça com python jarvis.py --cadastrar-voz.", exc)
             return None
         except (OSError, ValueError, KeyError, TypeError):
             logger.warning("Cadastro da voz ilegível em %s; refaça com python jarvis.py --cadastrar-voz.", path.name)
@@ -222,7 +225,7 @@ def forget_profile(path: Path | None = None) -> bool:
     path = path or PROFILE_PATH
     if not path.exists():
         return False
-    path.unlink()
+    secure_file.delete(path)
     return True
 
 

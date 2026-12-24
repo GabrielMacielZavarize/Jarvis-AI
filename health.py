@@ -26,10 +26,11 @@ from typing import Any, Literal
 import requests
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-health")
 
-DB_FILE = Path(__file__).with_name("saude.db")
+DB_FILE = data_file("saude.db")
 API_PREFIX = "/api/health"
 RETENTION_DAYS = 30
 MAX_EVENTS = 50_000

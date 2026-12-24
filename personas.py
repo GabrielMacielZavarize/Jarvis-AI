@@ -18,10 +18,11 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from data_dir import data_file
 
 logger = logging.getLogger("jarvis-persona")
 
-PERSONA_FILE = Path(__file__).resolve().parent / "persona.json"
+PERSONA_FILE = data_file("persona.json")
 DEFAULT_PERSONA = "jarvis"
 POLL_SECONDS = 1.5
 # A troca de voz reabre a sessão do Gemini: ela espera a conversa ficar quieta por um instante

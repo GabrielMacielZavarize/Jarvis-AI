@@ -17,7 +17,7 @@ Datas que ele entende: "hoje", "ontem", "anteontem", o dia da semana, "18/10", "
 
 ## Como o resumo é feito
 
-No fim da conversa, a transcrição (só as suas falas e as do Jarvis, sem o resultado das ferramentas) vai para o Gemini pela API normal, com a mesma `GOOGLE_API_KEY` e o modelo de `JARVIS_COMPUTER_USE_MODEL`. Ele devolve um título, até cinco itens de pedido, de feito e de pendente e algumas palavras-chave. Isso vai para o `diario.json`, na pasta do projeto e fora do git, com a data e a hora.
+No fim da conversa, a transcrição (só as suas falas e as do Jarvis, sem o resultado das ferramentas) vai para o Gemini pela API normal, com a mesma `GOOGLE_API_KEY` e o modelo de `JARVIS_COMPUTER_USE_MODEL`. Ele devolve um título, até cinco itens de pedido, de feito e de pendente e algumas palavras-chave. Isso vai para o `jarvis.db`, na [pasta de dados](dados.md) e fora do git, com a data e a hora.
 
 Conversa curta não vira entrada: menos de duas falas suas ou menos de 8 palavras no total ("que horas são?", "obrigado"). Se o modelo achar que não houve nada para lembrar (só cumprimento, a hora, uma curiosidade), também não.
 
@@ -25,7 +25,7 @@ O resumo tem até 8 segundos. O LiveKit fecha o processo da conversa pouco depoi
 
 ## Busca pelo sentido
 
-A busca pelo assunto usa os mesmos embeddings da [memória](memoria-e-rotinas.md#busca-pelo-sentido): cada entrada vira um vetor, guardado dentro do próprio `diario.json`. "Onde paramos no projeto do Jarvis?" acha "Bug do login no Jarvis-AI" mesmo sem a palavra "projeto". Os ajustes são os da memória (`JARVIS_MEMORY_EMBEDDINGS`, `JARVIS_MEMORY_MIN_SIMILARITY` e `JARVIS_MEMORY_TOP_K`), e valem mesmo com a memória desligada. Sem rede, sem chave ou com os embeddings desligados, a busca é por palavras.
+A busca pelo assunto usa os mesmos embeddings da [memória](memoria-e-rotinas.md#busca-pelo-sentido): cada entrada vira um vetor, guardado no mesmo `jarvis.db`. "Onde paramos no projeto do Jarvis?" acha "Bug do login no Jarvis-AI" mesmo sem a palavra "projeto". Os ajustes são os da memória (`JARVIS_MEMORY_EMBEDDINGS`, `JARVIS_MEMORY_MIN_SIMILARITY` e `JARVIS_MEMORY_TOP_K`), e valem mesmo com a memória desligada. Sem rede, sem chave ou com os embeddings desligados, a busca é por palavras.
 
 ## Apagar
 
@@ -44,6 +44,6 @@ Como no `forget` da memória, só vale com "esquece" ou "apaga" na sua última f
 JARVIS_DIARY=false
 ```
 
-Desligado, nenhuma conversa é resumida nem enviada para isso, e as ferramentas `diary_lookup` e `forget_diary` somem. O `diario.json` que já existir continua na pasta; apague o arquivo para limpar tudo.
+Desligado, nenhuma conversa é resumida nem enviada para isso, e as ferramentas `diary_lookup` e `forget_diary` somem. O que já estiver no diário continua lá; peça "esquece a conversa de ..." ou apague pelo painel para limpar.
 
 O que vai para o Google e o que é filtrado antes está em [seguranca.md](seguranca.md#diário-das-conversas).

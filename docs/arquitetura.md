@@ -35,6 +35,10 @@ As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), 
 | `backends.py` | Gemini, OpenAI Realtime e pipeline compatível, compressão de contexto e troca de modelo na conversa |
 | `model_pool.py` | Fila de modelos do Gemini: reservas, rodízio e pausa por cota ou sobrecarga (`modelos.json`) |
 | `settings.py` | Leitura e validação do `.env` |
+| `data_dir.py` | Pasta de dados (`JARVIS_DATA_DIR`, `%APPDATA%\Jarvis`...) e a migração segura dos arquivos da pasta do projeto ([dados](dados.md)) |
+| `store.py` | Banco `jarvis.db` (SQLite com WAL): esquema versionado, transações entre o agente e o servidor e a importação dos JSON antigos |
+| `backup.py` | Backup e restauração da pasta de dados (`--backup`/`--restore`) e o backup diário (`JARVIS_BACKUP_DAILY`) |
+| `secure_file.py` | Token do Google e cadastro do rosto protegidos: DPAPI no Windows, cofre do sistema ou arquivo 0600 fora dele |
 | `prompts.py` | Regras comuns a todas as personas, regras só das ferramentas ligadas na sessão (`build_feature_rules`: Dia a dia e Olho de Deus), saudação por horário e resumo das memórias |
 | `personas.py` | Personas do HUD no agente (J.A.R.V.I.S., Mark III, F.R.I.D.A.Y., Stealth): jeito, voz, saudação, `persona.json` e a troca ao vivo |
 | `tools.py` | Ferramentas do Jarvis |
@@ -52,23 +56,23 @@ As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), 
 | `dictation.py` | Modo ditado (DIT-29): transcrições da fala, comandos falados e teclado do MOU-20 |
 | `confirmation.py` | A frase "confirmar <código>", tolerante à transcrição de voz, e a checagem da voz do dono quando ligada |
 | `voiceprint.py` | Voz do dono (VID-51): buffer das últimas falas (um `AudioInput` encadeado na sessão), impressão da voz pelo sherpa-onnx, `voz_dono.json`, a ferramenta `owner_voice` e o cadastro pelo terminal |
-| `memory.py` | Memória entre conversas (`memoria.json`), busca pelo sentido, filtro de segredos e painel |
-| `diary.py` | Diário das conversas (DIA-36): resumo no fim do link pelo Gemini, `diario.json`, busca por data e pelo sentido e painel |
-| `tasks.py` | Tarefas e notas (TAR-43): `tarefas.json`, prazos falados, ferramentas e as rotas `/api/tasks` |
+| `memory.py` | Memória entre conversas (no `jarvis.db`), busca pelo sentido, filtro de segredos e painel |
+| `diary.py` | Diário das conversas (DIA-36): resumo no fim do link pelo Gemini, guardado no `jarvis.db`, busca por data e pelo sentido e painel |
+| `tasks.py` | Tarefas e notas (TAR-43): no `jarvis.db`, prazos falados, ferramentas e as rotas `/api/tasks` |
 | `quotes.py` | Cotações e conversões (COT-44): AwesomeAPI com um minuto de memória e a conta local das unidades |
-| `netcheck.py` | Velocidade da internet (RED-45): latência, download, upload, `rede.json` e as rotas `/api/network` |
+| `netcheck.py` | Velocidade da internet (RED-45): latência, download, upload, o histórico no `jarvis.db` e as rotas `/api/network` |
 | `briefing.py` | Briefing do dia (BRF-46), montado no servidor em `/api/briefing`, e a ferramenta de voz do foco (FOC-47), que pede a sessão ao servidor |
-| `focus.py` | Sessão de foco (FOC-47): a contagem, a pausa pela presença, o `foco.json` e as rotas `/api/focus`. O servidor conta; o HUD só mostra |
+| `focus.py` | Sessão de foco (FOC-47): a contagem, a pausa pela presença, o estado no `jarvis.db` e as rotas `/api/focus`. O servidor conta; o HUD só mostra |
 | `osint.py` | Olho de Deus (ODD-42): consultas em fontes públicas (IP, domínio, link, CNPJ, CEP, DDD, email, usuário, rede), a trava contra SSRF, a ferramenta `osint_lookup` e as rotas `/api/osint` |
 | `voices.py` | Voz do Jarvis (VOZ-30): vozes do Gemini Live, `voz.json` (uma voz por persona) e a ferramenta `change_voice` |
 | `routines.py` | Rotinas (`rotinas.json`): passos, execução com falhas parciais, ferramentas e agendador |
 | `context_triggers.py` | Rotinas por contexto: gatilhos, sondas (processos, foco, áudio, Wi-Fi, presença) e o vigia no servidor |
 | `calendar_tools.py` | Google Agenda (AGD-27): login OAuth, datas em português, ferramentas e avisos de reunião |
-| `proactive.py` | Avisos proativos (PRO-28): `lembretes.json` (lembretes, silêncio e a fila dos avisos segurados no foco), monitores (incluindo o vigia de certificados e o aviso de aparelho novo do ODD-42), prioridade, silêncio e ferramentas |
+| `proactive.py` | Avisos proativos (PRO-28): lembretes, silêncio e a fila dos avisos segurados no foco (no `jarvis.db`), monitores (incluindo o vigia de certificados e o aviso de aparelho novo do ODD-42), prioridade, silêncio e ferramentas |
 | `push.py` | Avisos no celular (CEL-48): ouvinte do motor de avisos, quem está longe do PC, limite de envio, ntfy e Telegram, `avisos_celular.json` (tópico e pausa) e as rotas `/api/push` |
 | `background_jobs.py` | Tarefas em segundo plano (SEG-49): pesquisa, site e download fora do event loop, `segundo_plano.json`, as rotas `/api/jobs` e as ferramentas |
 | `weekly.py` | Resumo da semana (SEM-50): `semana.json` (blocos de foco e avisos marcantes), as contas, o texto pelo Gemini, o monitor da sexta e a rota `/api/weekly` |
-| `netwatch.py` | Aparelhos vistos na rede (ODD-42): `rede_aparelhos.json`, aprendizado em silêncio, endereço privado e o que o HUD edita |
+| `netwatch.py` | Aparelhos vistos na rede (ODD-42): no `jarvis.db`, aprendizado em silêncio, endereço privado e o que o HUD edita |
 | `camera.py` | Dono único da webcam (`CameraHub`): captura, feed MJPEG e fotos |
 | `vision.py` | Ferramentas de visão: `look_at_camera`, `camera_view` e envio de imagens ao modelo |
 | `presence.py` | Presença (PRS-25): chegou e saiu pela webcam, boas-vindas, pausa, bloqueio e cadastro do rosto |
@@ -106,7 +110,9 @@ E o HUD, em `web/src`:
 
 ## Arquivos locais
 
-Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `voz_dono.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `avisos_celular.json`, `segundo_plano.json`, `semana.json`, `saude.db`, `.cache/models/whisper/` (modelo do modo sem internet), `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
+Os dados pessoais ficam na [pasta de dados](dados.md) (`%APPDATA%\Jarvis` no Windows, ou `JARVIS_DATA_DIR`), fora da pasta do código: `jarvis.db` (memórias, diário, tarefas, lembretes, fila dos avisos, foco, histórico e aparelhos da rede), `saude.db`, `google_token.json`, `presenca_rosto.json` e `voz_dono.json` (criptografados), as configurações em JSON (`rotinas.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `telas.json`, `layouts.json`, `atalhos.json`, `modelos.json`), `aparelhos.json`, `avisos_celular.json` (tópico do ntfy), `segundo_plano.json`, `semana.json`, a pasta `.jarvis-tls/` e os `backups/`.
+
+Na pasta do projeto, fora do git, ficam o `.env`, o `logs/`, o `.cache/` (modelos baixados, como o do modo sem internet em `.cache/models/whisper/`) e, se você preferir deixá-los lá, o `mcp.json` e o `google_credentials.json` (configuração do projeto, lida de lá quando não está na pasta de dados).
 
 ## Referências
 
