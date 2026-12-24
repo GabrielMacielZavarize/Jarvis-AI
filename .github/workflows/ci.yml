@@ -127,11 +127,15 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           uv pip compile requirements.in --universal --python-version 3.11 -o requirements.txt
-          git diff --exit-code requirements.txt
+          uv pip compile requirements-opcional.in --universal --python-version 3.11 -o requirements-opcional.txt
+          git diff --exit-code requirements.txt requirements-opcional.txt
       # --no-deps: o lock já traz tudo, com versão exata. --disable-pip: não instala nada para auditar.
       # Exceções (se houver) vão como --ignore-vuln ID, cada uma com o motivo em docs/instalacao.md.
       - name: pip-audit
         run: pip-audit -r requirements.txt --no-deps --disable-pip
+      # As dependências opcionais (LOC-48: faster-whisper) passam pela mesma auditoria.
+      - name: pip-audit (opcionais)
+        run: pip-audit -r requirements-opcional.txt --no-deps --disable-pip
 
   auditoria-npm:
     name: npm audit

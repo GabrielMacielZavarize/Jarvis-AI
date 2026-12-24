@@ -585,3 +585,60 @@ for (const device of [
     await context.close();
   });
 }
+
+const EXCHANGE = { id: 1, at: 1_800_000_000_000, heard: 'volume trinta', action: 'Volume em 30%', reply: 'Volume em 30%.', ok: true, spoken: true };
+
+const LOCAL_STATE = {
+  mode: 'auto',
+  active: true,
+  reason: 'offline',
+  since: 1_800_000_000_000,
+  online: false,
+  down: ['jarvis.livekit.cloud:443'],
+  checked_at: 1_800_000_000_000,
+  state: 'idle',
+  stt: { model: 'small', installed: true, downloaded: true },
+  voice: 'voz do Windows (SAPI)',
+  wake_word: true,
+  commands: ['Volume: “volume 30”, “aumenta o volume”', 'Mídia: “pausa a música”, “próxima”'],
+  history: [] as unknown[],
+};
+
+test('sem internet o HUD mostra o modo local, o que dá para fazer e o botão Falar', async ({ page }) => {
+  let listened = 0;
+  await page.route('**/api/status', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), local_mode: { mode: 'auto', active: true } } });
+  });
+  await page.route('**/api/local', (route) => route.fulfill({ json: listened ? { ...LOCAL_STATE, history: [EXCHANGE] } : LOCAL_STATE }));
+  await page.route('**/api/local/listen', (route) => {
+    listened += 1;
+    return route.fulfill({ json: { accepted: true, ...LOCAL_STATE, history: [EXCHANGE] } });
+  });
+  const errors = await openHud(page, 'jarvis');
+
+  const banner = page.getByRole('region', { name: 'Modo local · sem internet' });
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('Diga “Jarvis” ou aperte Falar');
+  await expect(banner).toContainText('jarvis.livekit.cloud:443');
+  await banner.getByText('O que dá para fazer').click();
+  await expect(banner).toContainText('pausa a música');
+
+  await banner.getByRole('button', { name: 'Falar' }).click();
+  await expect(banner).toContainText('“volume trinta” → Volume em 30%.');
+  expect(listened).toBe(1);
+  await expect(page.locator('.log')).toContainText('Modo local · “volume trinta” → Volume em 30%.');
+  expect(errors).toEqual([]);
+});
+
+test('com JARVIS_OFFLINE desligado o HUD nem pergunta pelo modo local', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/local')) asked.push(request.url());
+  });
+  const errors = await openHud(page, 'jarvis');
+  await page.waitForTimeout(500);
+  await expect(page.locator('.local-alert')).toHaveCount(0);
+  expect(asked).toEqual([]);
+  expect(errors).toEqual([]);
+});

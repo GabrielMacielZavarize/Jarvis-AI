@@ -156,7 +156,7 @@
 :root[data-contrast='high'] .log__item--info .log__mark {
   color: var(--c-primary);
 }
-:root[data-contrast='high'] :is(.cam-alert__meta, .dict-alert__meta, .dict-alert__hint, .dict-alert__msg) {
+:root[data-contrast='high'] :is(.cam-alert__meta, .dict-alert__meta, .dict-alert__hint, .dict-alert__msg, .local-alert__meta, .local-alert__msg, .local-alert__hint, .local-alert__heard, .local-alert__help) {
   color: var(--text);
 }
 :root[data-contrast='high'] .tok-comment {

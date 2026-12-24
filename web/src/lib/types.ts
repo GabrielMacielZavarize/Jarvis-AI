@@ -758,6 +758,8 @@ export interface ServerStatus {
   wake_word?: { enabled: boolean; silence_s: number };
   /** BAN-41: the Windows tray icon can open and close the link through the wake stream. */
   tray?: boolean;
+  /** LOC-48: modo sem internet (JARVIS_OFFLINE); active quando o servidor atende sozinho. */
+  local_mode?: { mode: 'off' | 'auto' | 'on'; active: boolean };
   /** ROT-24: with routines on, the HUD listens for the wake of a scheduled one; scheduled = how many. */
   routines?: { enabled: boolean; scheduled: number };
   /** PRO-28: reminders and background monitors speak up on their own. */

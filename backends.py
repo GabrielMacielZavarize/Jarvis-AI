@@ -117,6 +117,18 @@ class JarvisAgent(Agent):
         self.first_reply_instruction: str | None = None
         # The conversation moved to a fallback model: no greeting, only the reply that was due.
         self.resumed = False
+        # LOC-48: comandos rápidos sem o LLM (só no pipeline compatível; o realtime nunca chama o gancho).
+        self.local_intents = False
+
+    async def on_user_turn_completed(self, turn_ctx: Any, new_message: Any) -> None:
+        if not self.local_intents:
+            return
+        from livekit.agents import StopResponse
+
+        from local_actions import quick_command
+
+        if await quick_command(self, new_message):
+            raise StopResponse()
 
     async def on_enter(self) -> None:
         if self.resumed:
@@ -279,6 +291,7 @@ def build_runtime(
             feature_rules=build_feature_rules(settings),
         )
     )
+    agent.local_intents = settings.local_intents_enabled and not backend.is_realtime
     room_options = room_io.RoomOptions(
         audio_input=room_io.AudioInputOptions(
             noise_cancellation=noise_cancellation.BVC(),

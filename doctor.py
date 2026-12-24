@@ -131,6 +131,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("Calibre a sensibilidade com: python wake_word.py --test")
 
+    from offline_mode import doctor_lines
+
+    for line in doctor_lines(settings):
+        print(line)
+
     if settings.mcp_enabled:
         import asyncio
 
