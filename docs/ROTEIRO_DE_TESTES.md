@@ -697,3 +697,18 @@ Teclado e leitor de tela (NVDA ou Narrador no Windows, VoiceOver no Mac e no iPh
 - [ ] No Dia a dia, percorra tudo só com `Tab` e `Shift+Tab`: o foco passa por Tarefas, Foco, Cotações e Rede na ordem da tela, e cada controle mostra o contorno. Marque e desmarque uma tarefa: o leitor anuncia o resumo ("1 aberta…"). Comece um foco curto: o leitor anuncia a troca de bloco e não lê a contagem a cada segundo.
 - [ ] No Olho de Deus, consulte um IP: o leitor diz "Consultando…", o tipo reconhecido e depois quantos resultados há. Com o aviso de aparelho novo ligado, `Tab` nos botões da lista: cada um fala o nome do aparelho ("Esquecer Celular da Ana").
 - [ ] Abra e feche o link: o leitor diz "Link ativo, microfone aberto." e depois "Link inativo.".
+
+## Comandos rápidos e modo sem internet
+
+Só dá para conferir no Windows de verdade, com microfone e caixa de som. Antes: `pip install -r requirements-opcional.txt`, `python offline_mode.py --baixar` (com internet) e `JARVIS_ENABLE_PC_CONTROL=true`, `JARVIS_WAKE_WORD=true` e `JARVIS_OFFLINE=auto` no `.env`. `python doctor.py` deve dizer que o modelo está baixado e que a voz é a do Windows.
+
+- [ ] `python offline_mode.py --testar`: diga "volume trinta". Ele mostra o que ouviu e "Volume em 30%".
+- [ ] Com o Jarvis rodando e o HUD aberto, desligue o Wi-Fi (ou tire o cabo). Em até um minuto aparece o aviso "Modo local · sem internet" e uma notificação.
+- [ ] Diga "Jarvis", espere e diga "volume trinta": o volume do Windows vai a 30% e a voz do Windows responde "Volume em 30%". O aviso mostra a fala e a resposta, e o Registro ganha a linha.
+- [ ] Teste "pausa a música" com o Spotify tocando, "abre a calculadora", "maximiza o Chrome", "que horas são?", "inicia o foco" e "me lembra de beber água daqui a 2 minutos" (o lembrete aparece no HUD na hora certa).
+- [ ] Diga "como está o tempo?": a resposta é "Sem internet não consigo fazer isso".
+- [ ] Aperte Falar no aviso (sem dizer "Jarvis") e dê um comando: funciona igual.
+- [ ] A voz do Windows respondendo não reativa a palavra de ativação.
+- [ ] Ligue o Wi-Fi de novo: em até 30 s o aviso some, chega a notificação "Conexão de volta" e "Jarvis" volta a abrir o link normal.
+- [ ] Com `JARVIS_OFFLINE=on`, o aviso fica o tempo todo (sem "sem internet" no título) e comandos fora da lista respondem "No modo local eu não consigo fazer isso".
+- [ ] Com `JARVIS_BACKEND=openai-compatible-pipeline` e `JARVIS_LOCAL_INTENTS=true`, "volume trinta" responde na hora pelo TTS, sem a pausa do modelo, e "me conta uma piada" segue para o modelo normalmente.

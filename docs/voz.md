@@ -66,6 +66,10 @@ Os modelos pré-treinados do openWakeWord são CC BY-NC-SA 4.0, ou seja, só par
 
 No Linux o `openwakeword` depende do `tflite-runtime`, que não tem wheel para o Python 3.12. Lá, instale com `pip install openwakeword --no-deps` e depois `pip install onnxruntime tqdm requests`.
 
+### Sem internet
+
+Com `JARVIS_OFFLINE=auto` (ou `on`), quando a internet, o LiveKit ou o modelo caem, a palavra de ativação não abre mais o link: o próprio servidor grava a sua fala, transcreve neste PC com o faster-whisper (opcional) e responde com a voz do Windows (SAPI) a um conjunto fechado de comandos ("volume trinta", "pausa a música", "que horas são?"). O detector solta o microfone enquanto o servidor grava e fala. Quando a conexão volta, tudo volta ao normal sozinho. Veja [modo-local.md](modo-local.md).
+
 ## Voz e persona
 
 Protocolo VOZ-30.

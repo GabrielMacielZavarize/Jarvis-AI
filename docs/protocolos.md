@@ -47,6 +47,7 @@ Cada ferramenta do Jarvis tem um código de protocolo, que aparece no HUD (na pl
 | RED-45 | `network_speed` | Latência, download e upload da internet, com histórico | "Como está a minha internet?", "Testa a velocidade." |
 | BRF-46 | `daily_briefing` | Resumo do dia num painel: clima, próxima reunião, tarefas, lembretes, cotações e manchetes | "Como está o meu dia?", "Me dá o resumo do dia." |
 | FOC-47 | `focus_session` | Sessão de foco (Pomodoro) contada no servidor: continua com o HUD fechado, pausa quando você sai (presença), segura os avisos não críticos e avisa a troca de bloco por voz, HUD ou bandeja | "Começa um foco de 25 minutos.", "Quanto falta do foco?", "Encerra o foco." |
+| LOC-48 | Nenhuma (antes do modelo) | Comandos rápidos reconhecidos neste PC: volume, mídia, apps conhecidos, janelas, hora, data, foco, lembrete simples, rotinas e câmera. Sem o LLM no pipeline compatível e, sem internet, atendidos pelo próprio servidor com o whisper local e a voz do Windows ([modo-local.md](modo-local.md)) | "Volume trinta.", "Pausa a música.", "Manda o Spotify para o monitor 2." |
 | SAU-40 | Nenhuma (painel do HUD) | Histórico local de tempo de resposta, ativações, falhas e modelos, com sugestões de ajuste do `.env` | Abra o painel Saúde no HUD |
 
 A palavra de ativação (WAK-22) e o celular na rede de casa (LAN-26) não têm ferramenta de voz. Estão em [voz.md](voz.md#palavra-de-ativação) e [celular.md](celular.md).
@@ -74,6 +75,7 @@ A palavra de ativação (WAK-22) e o celular na rede de casa (LAN-26) não têm 
 | OLH-35 | `JARVIS_ENABLE_PC_CONTROL=true` e `JARVIS_PROACTIVE=true` |
 | MCP | `JARVIS_ENABLE_MCP=true` e os servidores no `mcp.json` (veja [integracoes.md](integracoes.md)) |
 | FER | `JARVIS_TOOL_ROUTING=auto` (padrão) liga com mais de 60 ferramentas. `true` sempre, `false` nunca (veja [ferramentas-sob-demanda.md](ferramentas-sob-demanda.md)) |
+| LOC-48 | `JARVIS_LOCAL_INTENTS=true` (só no pipeline compatível) e `JARVIS_OFFLINE=auto` ou `on`, com o opcional `pip install -r requirements-opcional.txt` (veja [modo-local.md](modo-local.md)) |
 | SAU-40 | Vem ligado. `JARVIS_HEALTH=false` desliga (veja [saude.md](saude.md)) |
 
 ## Painéis, abas e atalhos de site
