@@ -51,6 +51,7 @@ Cada ferramenta do Jarvis tem um código de protocolo, que aparece no HUD (na pl
 | SEG-49 | `start_background_job`, `manage_background_jobs` | Pedidos longos que avisam no fim: pesquisa resumida, site que voltou ao ar, download concluído ([segundo-plano.md](segundo-plano.md)) | "Pesquisa fusão nuclear e me avisa quando terminar.", "Fica de olho no github.com e me avisa quando voltar.", "Cancela a pesquisa." |
 | SEM-50 | `weekly_summary` | Resumo dos últimos 7 dias: conversas, tarefas, foco, reuniões e avisos, e a entrega sozinha na sexta ([dia-a-dia.md](dia-a-dia.md#resumo-da-semana-sem-50)) | "Como foi minha semana?" |
 | VID-51 | `owner_voice` | Voz do dono: cadastra a sua voz e, a partir daí, os códigos de confirmação só valem falados por ela. O painel da confirmação mostra se a voz foi verificada ([voz-do-dono.md](voz-do-dono.md)) | "Jarvis, aprende a minha voz.", "Minha voz está cadastrada?", "Esquece a minha voz." |
+| LOC-52 | Nenhuma (antes do modelo) | Comandos rápidos reconhecidos neste PC: volume, mídia, apps conhecidos, janelas, hora, data, foco, lembrete simples, rotinas e câmera. Sem o LLM no pipeline compatível e, sem internet, atendidos pelo próprio servidor com o whisper local e a voz do Windows ([modo-local.md](modo-local.md)) | "Volume trinta.", "Pausa a música.", "Manda o Spotify para o monitor 2." |
 | SAU-40 | Nenhuma (painel do HUD) | Histórico local de tempo de resposta, ativações, falhas e modelos, com sugestões de ajuste do `.env` | Abra o painel Saúde no HUD |
 
 A palavra de ativação (WAK-22) e o celular na rede de casa (LAN-26) não têm ferramenta de voz. Estão em [voz.md](voz.md#palavra-de-ativação) e [celular.md](celular.md).
@@ -83,6 +84,7 @@ A palavra de ativação (WAK-22) e o celular na rede de casa (LAN-26) não têm 
 | SEG-49 | `JARVIS_BACKGROUND_JOBS=true` |
 | SEM-50 | `JARVIS_WEEKLY=true`. A entrega da sexta: `JARVIS_WEEKLY_AUTO=true` e `JARVIS_PROACTIVE=true` |
 | VID-51 | `JARVIS_VOICE_ID=true`, o `sherpa-onnx` instalado e a voz cadastrada (veja [voz-do-dono.md](voz-do-dono.md)) |
+| LOC-52 | `JARVIS_LOCAL_INTENTS=true` (só no pipeline compatível) e `JARVIS_OFFLINE=auto` ou `on`, com o opcional `pip install -r requirements-opcional.txt` (veja [modo-local.md](modo-local.md)) |
 
 ## Painéis, abas e atalhos de site
 

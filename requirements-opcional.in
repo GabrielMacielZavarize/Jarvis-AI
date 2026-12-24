@@ -1,7 +1,14 @@
-# Dependências OPCIONAIS do Jarvis: nada quebra sem elas, e cada recurso avisa o que falta.
-# O requirements-opcional.txt é gerado a partir desta lista (e auditado no CI junto com o requirements.txt):
+# Dependências OPCIONAIS do Jarvis: nada aqui é preciso para o uso normal, e cada recurso avisa o que falta.
+# O requirements-opcional.txt é gerado a partir desta lista, trava a versão de tudo e é auditado no CI:
 #   uv pip compile requirements-opcional.in --universal --python-version 3.11 -o requirements-opcional.txt
-# Instale com: pip install -r requirements-opcional.txt
+# Instale por cima do requirements.txt: pip install -r requirements-opcional.txt
+
+# O que já está no requirements.txt fica na mesma versão: instalar o opcional nunca troca o resto.
+-c requirements.txt
+
+# Modo sem internet (LOC-52): transcreve a fala neste PC. O modelo (~460 MB no "small") baixa na
+# primeira vez: python offline_mode.py --baixar
+faster-whisper
 
 # Voz do dono (VID-51, JARVIS_VOICE_ID=true): impressão da voz na CPU, sem torch (docs/voz-do-dono.md)
 sherpa-onnx

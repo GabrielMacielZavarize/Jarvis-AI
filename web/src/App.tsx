@@ -5,6 +5,7 @@ import { CameraIndicator } from './components/CameraIndicator';
 import { CardStage } from './components/cards/CardStage';
 import { ControlDock } from './components/ControlDock';
 import { DictationIndicator } from './components/DictationIndicator';
+import { LocalModeIndicator } from './components/LocalModeIndicator';
 import { BriefingPanel } from './components/BriefingPanel';
 import { ConversationPanel } from './components/ConversationPanel';
 import { NavTabs } from './components/NavTabs';
@@ -122,6 +123,7 @@ function JarvisApp({ local }: { local: boolean }) {
       {!booted && <BootSequence onDone={() => setBooted(true)} />}
       <CameraIndicator />
       <DictationIndicator />
+      <LocalModeIndicator enabled={status.state === 'ok' && (status.status.local_mode?.mode ?? 'off') !== 'off'} />
     </>
   );
 }

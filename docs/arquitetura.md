@@ -22,7 +22,7 @@ flowchart LR
 2. O worker (`agent.py`) entra na mesma sala do LiveKit e conversa por voz.
 3. Quando uma ferramenta roda, o `hud.py` publica eventos JSON no tópico `jarvis.hud`, e o HUD transforma cada evento num painel.
 
-O servidor (`server.py`) fica de pé o tempo todo, mesmo sem link aberto. É ele que cuida da webcam, da palavra de ativação, dos avisos proativos, da presença, dos avisos da agenda, das rotinas agendadas e por contexto e do celular. Quando precisa falar com você, ele acorda o HUD, que abre o link.
+O servidor (`server.py`) fica de pé o tempo todo, mesmo sem link aberto. É ele que cuida da webcam, da palavra de ativação, do modo sem internet ([modo-local.md](modo-local.md)), dos avisos proativos, da presença, dos avisos da agenda, das rotinas agendadas e por contexto e do celular. Quando precisa falar com você, ele acorda o HUD, que abre o link.
 
 As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), então o áudio não engasga durante uma pesquisa.
 
@@ -80,6 +80,9 @@ As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), 
 | `gesture_overlay.py` | Aviso flutuante Win32 (sempre no topo, sem foco e sem cliques) e a janela em camadas usada pelo painel |
 | `gesture_map.py` | Painel de gestos: geometria do mapa das telas, arrastar e soltar e o desenho (lógica pura) |
 | `gesture_panel.py` | Painel de gestos no Windows: janela no canto, lista de janelas e miniaturas (PrintWindow) |
+| `local_intents.py` | Comandos rápidos (LOC-52): reconhecedor em português, conservador e sem modelo (lógica pura) |
+| `local_actions.py` | Comandos rápidos pelas ferramentas de sempre e o atalho antes do LLM no pipeline compatível (`JARVIS_LOCAL_INTENTS`) |
+| `offline_mode.py` | Modo sem internet (LOC-52): confere o LiveKit e o modelo, grava a fala, transcreve com o faster-whisper (opcional), responde pela voz do Windows e as rotas `/api/local` |
 | `wake_word.py` | Detector local da palavra "Jarvis" (openWakeWord), iniciado pelo `jarvis.py` |
 | `wake_hub.py` | Ponte entre o detector e o HUD: avisa a aba por SSE ou abre o navegador |
 | `tray.py` | Ícone na bandeja (BAN-41): estado, menu, rotas `/api/tray`, início com o Windows e logs em arquivo |
@@ -102,7 +105,7 @@ E o HUD, em `web/src`:
 
 ## Arquivos locais
 
-Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `voz_dono.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `avisos_celular.json`, `segundo_plano.json`, `semana.json`, `saude.db`, `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
+Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `voz_dono.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `avisos_celular.json`, `segundo_plano.json`, `semana.json`, `saude.db`, `.cache/models/whisper/` (modelo do modo sem internet), `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
 
 ## Referências
 

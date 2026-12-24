@@ -93,6 +93,8 @@ class WakeHub:
         self.mic_silent = False
         # Wake words the detector hears ("jarvis", "friday"), as it reported in its last poll.
         self.detector_words: tuple[str, ...] = ()
+        # LOC-52: o modo sem internet está gravando ou respondendo; o detector solta o microfone.
+        self.local_busy = False
 
     # --- HUD -------------------------------------------------------------------------------------
 
@@ -135,6 +137,8 @@ class WakeHub:
     # --- Detector --------------------------------------------------------------------------------
 
     def listening(self) -> bool:
+        if self.local_busy:
+            return False
         return not self._pending() and not any(client.session_active for client in self.clients.values())
 
     def detector_state(self, *, mic_silent: bool = False, words: tuple[str, ...] = ()) -> dict[str, Any]:
@@ -371,8 +375,13 @@ def build_wake_router(
     secret: str | None,
     open_browser: Callable[[str], Any],
     on_wake: Callable[[str | None, float], None] | None = None,
+    local_wake: Callable[[], bool] | None = None,
+    on_failed: Callable[[], None] | None = None,
 ) -> APIRouter:
-    """``on_wake`` records each wake the HUD accepted (word, score) for the health panel (SAU-40)."""
+    """``on_wake`` records each wake the HUD accepted (word, score) for the health panel (SAU-40).
+
+    LOC-52: ``local_wake`` atende a palavra no próprio servidor quando o modo sem internet está ativo
+    (True: atendeu, o HUD não abre o link); ``on_failed`` avisa que o HUD não conseguiu abrir o link."""
     router = APIRouter(prefix="/api/wake")
 
     def require_detector(request: Request) -> None:
@@ -409,6 +418,8 @@ def build_wake_router(
         _require_hud(request)
         client_id(body.client)
         hub.wake_handled()
+        if body.result == "failed" and on_failed is not None:
+            on_failed()
         return {"listening": hub.listening()}
 
     @router.get("/detector")
@@ -425,6 +436,10 @@ def build_wake_router(
             return {"accepted": False, "opened_browser": False}
         word = (body.word or "").lower()
         word = word if word in WAKE_WORDS else None
+        if local_wake is not None and local_wake():
+            if on_wake is not None:
+                on_wake(word, body.score)
+            return {"accepted": True, "opened_browser": False, "local": True}
         persona = persona_for_wake(word, saved_persona() or DEFAULT_PERSONA, hub.detector_words)
         result = hub.trigger(body.score, word=word, persona=persona)
         if result["accepted"] and on_wake is not None:

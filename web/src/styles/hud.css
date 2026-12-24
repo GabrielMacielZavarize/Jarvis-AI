@@ -1580,6 +1580,96 @@
   }
 }
 
+/* Modo sem internet (LOC-52): o servidor atende só os comandos rápidos. Ocupa o lugar do ditado,
+   que precisa do link e nunca aparece junto. */
+.local-alert {
+  position: fixed;
+  top: 132px;
+  left: 50%;
+  z-index: 60;
+  width: min(560px, calc(100vw - 32px));
+  padding: 8px 14px 10px;
+  transform: translateX(-50%);
+  border: 1px dashed rgb(255 196 90 / 0.75);
+  background: rgb(18 12 2 / 0.86);
+  color: #ffe9c4;
+  font-family: var(--font-display);
+  box-shadow: 0 0 22px rgb(255 196 90 / 0.18);
+}
+.local-alert__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: calc(12px * var(--ts, 1));
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.local-alert__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffc45a;
+  box-shadow: 0 0 10px #ffc45a;
+}
+.local-alert__dot--busy {
+  animation: blink 0.8s steps(2) infinite;
+}
+.local-alert__meta {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: calc(11.5px * var(--ts, 1));
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: rgb(255 233 196 / 0.65);
+}
+.local-alert__talk {
+  margin-left: auto;
+  padding: 3px 12px;
+  border: 1px solid rgb(255 196 90 / 0.8);
+  background: rgb(255 196 90 / 0.12);
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+}
+.local-alert__talk:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.local-alert__msg,
+.local-alert__last,
+.local-alert__hint,
+.local-alert__help {
+  margin: 5px 0 0;
+  font-family: var(--font-mono);
+  font-size: calc(11.5px * var(--ts, 1));
+  line-height: 1.5;
+  color: rgb(255 233 196 / 0.75);
+}
+.local-alert__last {
+  font-size: calc(13px * var(--ts, 1));
+  color: #fff3df;
+}
+.local-alert__heard,
+.local-alert__hint {
+  color: rgb(255 233 196 / 0.55);
+}
+.local-alert__help summary {
+  cursor: pointer;
+}
+.local-alert__help ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+@media (max-width: 1080px) {
+  .local-alert {
+    top: auto;
+    bottom: 60px;
+  }
+}
+
 /* ───────────────────────── Notifications ───────────────────────── */
 
 .toasts {

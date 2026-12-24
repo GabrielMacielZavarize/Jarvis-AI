@@ -41,6 +41,7 @@ from focus import ANNOUNCED as FOCUS_ANNOUNCED
 from focus import FocusEvent, FocusSession, build_focus_router
 from briefing import collect as collect_briefing
 from netcheck import build_net_router
+from offline_mode import OfflineMode, build_local_router
 from osint import build_osint_router
 from tasks import build_tasks_router
 from routines import RoutineScheduler
@@ -391,6 +392,7 @@ def create_app(
     focus_session: FocusSession | None = None,
     push_notifier: PushNotifier | None = None,
     job_runner: JobRunner | None = None,
+    offline_mode: OfflineMode | None = None,
 ) -> FastAPI:
     """Build the app. With ``reload_env`` the .env file is re-read on every request,
     so credentials added while the server is running are picked up without a restart.
@@ -403,7 +405,8 @@ def create_app(
     ``context_watcher`` replaces the watcher of the routines fired by context (tests);
     ``health_store`` replaces ``saude.db`` (SAU-40, tests); ``focus_session`` replaces the focus
     session and its ``foco.json`` (FOC-47, tests); ``push_notifier`` replaces the phone notices (CEL-48,
-    tests) and ``job_runner`` the background jobs and their file (SEG-49, tests)."""
+    tests); ``job_runner`` the background jobs and their file (SEG-49, tests); ``offline_mode`` the
+    offline mode and its microphone, whisper and voice (LOC-52, tests)."""
 
     def default_engine(wake_hub: WakeHub) -> ProactiveEngine | None:
         try:
@@ -526,7 +529,10 @@ def create_app(
         if runner is not None:
             runner.notify = deliver_notice
             runner.start()
+        # LOC-52: com JARVIS_OFFLINE, confere a conexão e atende os comandos rápidos sem ela.
+        offline_task = asyncio.create_task(app.state.offline.run_forever())
         yield
+        offline_task.cancel()
         if runner is not None:
             await runner.stop()
         if notifier is not None:
@@ -697,6 +703,7 @@ def create_app(
             "weekly": settings.weekly_enabled,
             "home": _geocode_home(settings.home_city) if settings.home_city else None,
             "wake_word": {"enabled": settings.wake_word_enabled, "silence_s": settings.wake_silence_seconds},
+            "local_mode": {"mode": settings.offline_mode, "active": app.state.offline.active()},
             "lan": bool(app.state.lan_urls),
             "mcp": _mcp_status(settings),
             "tray": bool(os.environ.get(TRAY_SECRET_ENV)),
@@ -885,6 +892,14 @@ def create_app(
         return {"welcome": {"away_s": round(welcome.away_s), "notes": welcome.notes}}
 
     app.state.wake_hub = WakeHub()
+
+    def set_local_busy(busy: bool) -> None:
+        app.state.wake_hub.local_busy = busy
+
+    app.state.offline = offline_mode or OfflineMode(
+        current_settings, set_busy=set_local_busy, mic_label=lambda: app.state.wake_hub.mic_label
+    )
+    app.include_router(build_local_router(lambda: app.state.offline, _require_local))
     # SAU-40: saude.db só é aberto no primeiro evento.
     health_box: list[HealthStore] = [health_store] if health_store is not None else []
 
@@ -915,6 +930,8 @@ def create_app(
             secret=os.environ.get(WAKE_SECRET_ENV),
             open_browser=open_browser,
             on_wake=record_wake,
+            local_wake=lambda: app.state.offline.start_turn(),
+            on_failed=lambda: app.state.offline.recheck(),
         )
     )
 

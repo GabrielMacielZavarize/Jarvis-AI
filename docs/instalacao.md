@@ -81,6 +81,8 @@ cd web && npm audit --omit=dev --audit-level=high
 
 Quando a auditoria acha algo, o primeiro caminho é atualizar a dependência (`--upgrade-package`). Se não houver versão corrigida, ou se a atualização quebrar o Jarvis, registre a exceção aqui com o motivo e passe `--ignore-vuln <ID>` no job. Nada de esconder o aviso sem dizer por quê.
 
+As dependências opcionais (o faster-whisper do modo sem internet, [modo-local.md](modo-local.md)) ficam no `requirements-opcional.in`, com o lock `requirements-opcional.txt` gerado pelo mesmo `uv pip compile` (as versões do `requirements.txt` ficam iguais) e auditado no mesmo job: `pip-audit -r requirements-opcional.txt --no-deps --disable-pip`.
+
 Exceções registradas: nenhuma. A auditoria de hoje (`pip-audit` no lock e `npm audit` em `web/`) não achou nada. Ao registrar uma, ponha aqui o ID do alerta, o pacote, o motivo e quando revisar.
 
 Preencha o `.env` (próximas seções) e baixe os modelos locais que o LiveKit usa:

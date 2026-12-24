@@ -176,6 +176,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Aviso: o resumo da sexta sai pelos avisos proativos; ligue JARVIS_PROACTIVE=true.")
     else:
         print("Resumo da semana (SEM-50): desativado")
+    from offline_mode import doctor_lines
+
+    for line in doctor_lines(settings):
+        print(line)
 
     if settings.mcp_enabled:
         import asyncio

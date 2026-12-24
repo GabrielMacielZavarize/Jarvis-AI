@@ -68,6 +68,11 @@ DEFAULT_PUSH_IDLE_MINUTES = 10
 NTFY_TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 # Resumo da semana (weekly.py): hora em que ele sai sozinho na sexta.
 DEFAULT_WEEKLY_TIME = "17:00"
+# Modo sem internet (LOC-52): off (nunca), auto (quando a internet ou o LiveKit caem) ou on (sempre).
+OFFLINE_MODES = ("off", "auto", "on")
+# Modelos do faster-whisper para transcrever a fala sem internet; "small" entende bem o português.
+OFFLINE_STT_MODELS = ("tiny", "base", "small", "medium")
+DEFAULT_OFFLINE_STT_MODEL = "small"
 
 
 class SettingsError(ValueError):
@@ -209,6 +214,29 @@ def parse_clock_range(raw_value: str) -> tuple[int, int] | None:
         return None
     start, end = start_h * 60 + start_m, end_h * 60 + end_m
     return (start, end) if start != end else None
+
+
+def _parse_offline(raw_value: str | None) -> str:
+    """JARVIS_OFFLINE: off, auto ou on; true/false também valem (true = auto)."""
+    normalized = (_clean_optional(raw_value) or "off").lower()
+    if normalized in OFFLINE_MODES:
+        return normalized
+    if normalized in {"sempre", "forcar", "forçar", "always"}:
+        return "on"
+    if normalized in TRUTHY_VALUES:
+        return "auto"
+    if normalized in FALSY_VALUES:
+        return "off"
+    raise SettingsError(f"Valor inválido em JARVIS_OFFLINE: {raw_value!r}. Use off, auto ou on.")
+
+
+def _parse_offline_stt_model(raw_value: str | None) -> str:
+    model = (_clean_optional(raw_value) or DEFAULT_OFFLINE_STT_MODEL).lower()
+    if model not in OFFLINE_STT_MODELS:
+        raise SettingsError(
+            f"Valor inválido em JARVIS_OFFLINE_STT_MODEL: {raw_value!r}. Use {', '.join(OFFLINE_STT_MODELS)}."
+        )
+    return model
 
 
 def _parse_quiet_hours(raw_value: str | None) -> tuple[int, int] | None:
@@ -430,6 +458,10 @@ class Settings:
     livekit_api_secret: str | None = None
     # Ferramentas sob demanda (FER-33): auto, true ou false.
     tool_routing: str = "auto"
+    # LOC-52: comandos rápidos sem o LLM no pipeline compatível e o modo sem internet do servidor.
+    local_intents_enabled: bool = False
+    offline_mode: str = "off"
+    offline_stt_model: str = DEFAULT_OFFLINE_STT_MODEL
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -619,6 +651,11 @@ class Settings:
             livekit_api_key=_clean_optional(env_map.get("LIVEKIT_API_KEY")),
             livekit_api_secret=_clean_optional(env_map.get("LIVEKIT_API_SECRET")),
             tool_routing=_parse_tool_routing(env_map.get("JARVIS_TOOL_ROUTING")),
+            local_intents_enabled=_parse_bool(
+                env_map.get("JARVIS_LOCAL_INTENTS"), "JARVIS_LOCAL_INTENTS", default=False
+            ),
+            offline_mode=_parse_offline(env_map.get("JARVIS_OFFLINE")),
+            offline_stt_model=_parse_offline_stt_model(env_map.get("JARVIS_OFFLINE_STT_MODEL")),
         )
 
     def wake_threshold_for(self, word: str) -> float:
