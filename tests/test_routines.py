@@ -70,7 +70,7 @@ class StoreCase(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.file = Path(folder.name) / "rotinas.json"
         for target, value in (
-            ("jarvis.alerts.routines.ROUTINES_FILE", self.file),
+            ("jarvis.alerts.routine_store.ROUTINES_FILE", self.file),
             ("jarvis.alerts.routines.CONFIRMATION_WAIT_SECONDS", 0.0),
             ("jarvis.alerts.routines._now", lambda: MONDAY),
         ):
