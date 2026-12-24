@@ -1,5 +1,6 @@
 import { useAgent, useLocalParticipant, useSessionContext, useSessionMessages } from '@livekit/components-react';
 import { useSpeed, useTasks } from '../lib/day';
+import { useJobs } from '../lib/later';
 import { OSINT_LINK_MS } from '../lib/osint';
 import type { ReceivedMessage } from '@livekit/components-core';
 import {
@@ -208,6 +209,7 @@ function handleHudEvent(event: HudEvent) {
     // A lista viva de tarefas e a última medição da rede acompanham o que o Jarvis acabou de projetar.
     if (event.kind === 'tasks') useTasks.getState().set(event.data);
     if (event.kind === 'speed') useSpeed.getState().set(event.data);
+    if (event.kind === 'jobs') useJobs.getState().set(event.data);
     hud.pushCard(event.kind, event.data as never);
   }
 }

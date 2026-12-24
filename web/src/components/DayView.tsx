@@ -1,15 +1,19 @@
 import { useEffect } from 'react';
 import { useBriefing, useSpeed, useTasks } from '../lib/day';
+import { useJobs, useJobsPolling, useWeekly } from '../lib/later';
 import type { ServerStatus } from '../lib/types';
 import { Panel } from './Panel';
 import { Workspace } from './Workspace';
 import { FocusBody, QuotesBody, SpeedBody, TasksBody } from './cards/DayCards';
+import { JobsBody, WeeklyBody } from './cards/LaterCards';
 
 const EMPTY_TASKS = { tasks: [], notes: [], open: 0, overdue: 0, due_today: 0, done_today: 0 };
+const EMPTY_JOBS = { jobs: [], running: 0, max: 3 };
 
 /**
  * Dia a dia: o que se usa todo dia sem precisar pedir por voz. Tarefas e notas (TAR-43), a sessão
- * de foco (FOC-47), as cotações (COT-44) e o teste da internet (RED-45).
+ * de foco (FOC-47), as cotações (COT-44) e o teste da internet (RED-45). Com os do .env ligados, também
+ * o resumo da semana (SEM-50) e as tarefas em segundo plano (SEG-49).
  */
 export function DayView({ server, local }: { server: ServerStatus | null; local: boolean }) {
   const enabled = server?.day ?? false;
@@ -18,6 +22,10 @@ export function DayView({ server, local }: { server: ServerStatus | null; local:
   const speed = useSpeed();
   const loadSpeed = speed.load;
   const briefing = useBriefing(enabled);
+  const jobsOn = server?.jobs ?? false;
+  const jobs = useJobs((s) => s.data);
+  const week = useWeekly(server?.weekly ?? false);
+  useJobsPolling(jobsOn);
 
   useEffect(() => {
     if (!enabled) return;
@@ -41,11 +49,35 @@ export function DayView({ server, local }: { server: ServerStatus | null; local:
             <TasksBody data={tasks ?? EMPTY_TASKS} />
           )}
         </Panel>
+        {server?.weekly && (
+          <Panel
+            code="SEM-50"
+            title="Semana"
+            extra={
+              <button type="button" className="chip-btn" disabled={week.loading} onClick={() => void week.refresh(true)}>
+                {week.loading ? 'Juntando…' : 'Refazer'}
+              </button>
+            }
+          >
+            {week.data ? (
+              <WeeklyBody data={week.data} />
+            ) : (
+              <p className="day__empty" role="status">
+                {week.error ?? 'Juntando a semana: diário, tarefas, foco e reuniões…'}
+              </p>
+            )}
+          </Panel>
+        )}
       </div>
       <div className="workspace__col">
         <Panel code="FOC-47" title="Foco">
           <FocusBody />
         </Panel>
+        {jobsOn && (
+          <Panel code="SEG-49" title="Segundo plano">
+            <JobsBody data={jobs ?? EMPTY_JOBS} />
+          </Panel>
+        )}
         <Panel code="COT-44" title="Cotações" extra={briefing?.quotes[0]?.at ? <span>{briefing.quotes[0].at.slice(11, 16)}</span> : undefined}>
           {briefing && briefing.quotes.length > 0 ? (
             <QuotesBody data={{ items: briefing.quotes, conversion: null }} />

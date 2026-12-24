@@ -30,7 +30,9 @@ export type CardKind =
   | 'tasks'
   | 'briefing'
   | 'quotes'
-  | 'speed';
+  | 'speed'
+  | 'jobs'
+  | 'weekly';
 
 export interface WeatherDay {
   date: string;
@@ -554,6 +556,60 @@ export interface BriefingData {
   headlines: { title: string; source: string; url: string }[];
 }
 
+/** SEG-49: uma tarefa em segundo plano (background_jobs.py → public). */
+export interface JobItem {
+  id: string;
+  kind: 'research' | 'site' | 'download';
+  target: string;
+  state: 'running' | 'done' | 'failed' | 'cancelled';
+  title: string;
+  result: string;
+  sources: { title: string; url: string }[];
+  created_at: string;
+  finished_at: string | null;
+}
+
+/** SEG-49: as tarefas, da mais nova para a mais antiga, e quantas podem rodar juntas. */
+export interface JobsData {
+  enabled?: boolean;
+  jobs: JobItem[];
+  running: number;
+  max: number;
+}
+
+/** SEM-50: os últimos 7 dias (weekly.py → build_week). Cada parte ausente vem null. */
+export interface WeeklyData {
+  enabled?: boolean;
+  start: string;
+  end: string;
+  conversations: { count: number; titles: string[]; pending: string[] } | null;
+  tasks: { done: number; done_items: string[]; created: number; open: number; overdue: number; open_items: string[] } | null;
+  focus: { blocks: number; minutes: number };
+  meetings: { count: number; minutes: number; titles: string[] } | null;
+  notices: { count: number; items: string[] };
+  summary: string;
+  source: 'model' | 'numbers';
+  generated_at: string;
+}
+
+/** CEL-48: os avisos no celular como o servidor os vê (push.py → status). */
+export interface PushStatus {
+  enabled: boolean;
+  paused?: boolean;
+  active?: boolean;
+  channels?: { name: 'ntfy' | 'telegram'; ready: boolean; detail: string }[];
+  ntfy_url?: string | null;
+  details?: boolean;
+  always?: boolean;
+  idle_minutes?: number;
+  away?: boolean | null;
+  pending?: number;
+  recent?: { at: number; title: string; results: { channel: string; ok: boolean; error?: string }[] }[];
+  last_error?: string | null;
+  ok?: boolean;
+  message?: string;
+}
+
 export interface CardDataMap {
   weather: WeatherData;
   search: SearchData;
@@ -578,6 +634,8 @@ export interface CardDataMap {
   briefing: BriefingData;
   quotes: QuotesData;
   speed: SpeedData;
+  jobs: JobsData;
+  weekly: WeeklyData;
 }
 
 export type HudCard = {
@@ -768,6 +826,12 @@ export interface ServerStatus {
   lan?: boolean;
   /** Dia a dia: tarefas, briefing, foco, cotações e teste de rede (JARVIS_ENABLE_DAY). */
   day?: boolean;
+  /** CEL-48: avisos importantes no celular (ntfy ou Telegram) quando você sai do PC (JARVIS_PUSH). */
+  push?: boolean;
+  /** SEG-49: tarefas em segundo plano (JARVIS_BACKGROUND_JOBS). */
+  jobs?: boolean;
+  /** SEM-50: resumo da semana (JARVIS_WEEKLY). */
+  weekly?: boolean;
   /** ODD-42: consultas em fontes públicas; network libera a consulta da rede do próprio PC. */
   osint?: { enabled: boolean; network: boolean; network_watch?: boolean };
   /** MCP-32: null when JARVIS_ENABLE_MCP=false. */

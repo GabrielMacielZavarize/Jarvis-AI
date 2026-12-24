@@ -43,6 +43,9 @@ export const PROTOCOLS: ProtocolInfo[] = [
   { id: 'osint_lookup', code: 'ODD-42', label: 'Olho de Deus', hint: '“De onde é o IP 8.8.8.8?” · “Esse link é golpe?” · “Consulta esse CNPJ.”' },
   { id: 'mcp_status', code: 'MCP-32', label: 'Integrações MCP', hint: '“Quais issues abertas eu tenho?” · “Anota isso no Notion.”' },
   { id: 'watch_screen', code: 'OLH-35', label: 'Vigia de janela', hint: '“Fica de olho no terminal.” · “Para de vigiar.”' },
+  { id: 'phone_alerts', code: 'CEL-48', label: 'Avisos no celular', hint: '“Manda um teste pro meu celular.” · “Para de mandar no celular.”' },
+  { id: 'start_background_job', code: 'SEG-49', label: 'Segundo plano', hint: '“Pesquisa fusão nuclear e me avisa quando terminar.” · “Fica de olho no site.”' },
+  { id: 'weekly_summary', code: 'SEM-50', label: 'Resumo da semana', hint: '“Como foi minha semana?”' },
 ];
 
 export const TOOL_LABELS: Record<string, string> = {
@@ -137,6 +140,10 @@ export const TOOL_LABELS: Record<string, string> = {
   // Ferramentas sob demanda: the detail names the groups the model asked for ("Agenda").
   use_tools: 'Buscando ferramentas',
   watch_screen: 'Vigia de janela',
+  phone_alerts: 'Avisos no celular',
+  start_background_job: 'Tarefa em segundo plano',
+  manage_background_jobs: 'Segundo plano',
+  weekly_summary: 'Resumo da semana',
 };
 
 /** Protocol code of every agent tool, as in docs/protocolos.md. */
@@ -197,6 +204,9 @@ const PROTOCOL_TOOLS: Record<string, string[]> = {
   'RED-45': ['network_speed'],
   'BRF-46': ['daily_briefing'],
   'FOC-47': ['focus_session'],
+  'CEL-48': ['phone_alerts'],
+  'SEG-49': ['start_background_job', 'manage_background_jobs'],
+  'SEM-50': ['weekly_summary'],
 };
 
 const TOOL_CODES = new Map(

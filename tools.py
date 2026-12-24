@@ -797,6 +797,8 @@ HUD_PANEL_KINDS = {
     "briefing": "Briefing",
     "quotes": "Cotações",
     "speed": "Rede",
+    "jobs": "Segundo plano",
+    "weekly": "Semana",
 }
 LAST_PANEL = "last"
 MAX_PANEL_TARGETS = 6
