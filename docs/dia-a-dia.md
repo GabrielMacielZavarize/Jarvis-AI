@@ -138,15 +138,40 @@ Conversão de unidade é conta local, sem rede: comprimento, peso, volume, tempe
 - Sem internet ele para na latência e não tenta o resto.
 - O botão "Medir agora" só aparece no próprio PC. Um celular pareado vê o histórico, mas não dispara o teste.
 
+## Resumo da semana (SEM-50)
+
+"Como foi minha semana?", "o que eu fiz essa semana?". O Jarvis junta os últimos 7 dias (hoje e os 6 anteriores) e responde em poucas frases, com um cartão no HUD e o painel Semana na área Dia a dia:
+
+- as conversas do [diário](diario.md) e o que ficou pendente nelas;
+- as tarefas concluídas, as criadas e as que continuam abertas (as atrasadas primeiro);
+- as horas de foco: cada bloco de [foco](#foco-foc-47) que terminou conta os minutos dele;
+- as reuniões da semana, se a [agenda](agenda.md) estiver ligada e conectada;
+- os avisos que marcaram a semana (prioridade alta ou crítica, certificado, aparelho novo, erro na janela vigiada, tarefa em segundo plano). Só o título fica guardado, nunca o texto.
+
+O texto sai do Gemini (a API normal, com a `GOOGLE_API_KEY`, como o diário), que recebe os números e os títulos marcados como dados. Sem a chave, ou se ele falhar, o resumo é só de números: "Nos últimos 7 dias você teve 5 conversas comigo, concluiu 3 tarefas (2 abertas, 1 atrasada), fez 4 blocos de foco (1h40) e teve 6 reuniões." O resumo fica 10 minutos guardado; "refaz o resumo da semana" ou o botão "Refazer" do painel montam de novo.
+
+```env
+JARVIS_WEEKLY=true
+JARVIS_WEEKLY_AUTO=false   # true: sai sozinho na sexta
+JARVIS_WEEKLY_TIME=17:00
+```
+
+Com `JARVIS_WEEKLY_AUTO=true` (e `JARVIS_PROACTIVE=true`), na sexta a partir de `JARVIS_WEEKLY_TIME` o resumo vira um [aviso](avisos.md) de prioridade normal: com o link aberto o Jarvis fala; fechado, fica no HUD. Uma vez por semana, mesmo que o Jarvis reinicie (o dia fica no `semana.json`). Se o PC estiver desligado na sexta, ele sai quando o Jarvis subir, até o fim do dia.
+
+Os blocos de foco e os avisos marcantes ficam anotados em `semana.json` (fora do git), só com a hora, os minutos e o título, por 5 semanas.
+
 ## Configuração
 
 | Variável | Padrão | O que faz |
 | --- | --- | --- |
 | `JARVIS_ENABLE_DAY` | `true` | Liga tarefas, notas, briefing, foco, cotações e teste de rede. `false` tira as ferramentas de voz, as rotas `/api/tasks`, `/api/focus` e `/api/network/test`, a contagem do foco e o aviso de tarefas da manhã |
+| `JARVIS_WEEKLY` | `false` | Liga o resumo da semana (SEM-50): a ferramenta `weekly_summary`, a rota `/api/weekly` e o painel Semana |
+| `JARVIS_WEEKLY_AUTO` e `JARVIS_WEEKLY_TIME` | `false` e `17:00` | O resumo sai sozinho na sexta, a partir dessa hora (precisa de `JARVIS_PROACTIVE=true`) |
 | `JARVIS_BRIEFING_NEWS` | `principais notícias do Brasil hoje` | Assunto das manchetes do briefing. Vazio ou `false`: sem manchetes |
 
 ## Arquivos
 
 - `tasks.py`, `quotes.py`, `netcheck.py` e `briefing.py` (que também tem a ferramenta do foco). O foco em si é o `focus.py`: a sessão, o `foco.json` e as rotas `/api/focus`.
 - `web/src/lib/day.ts`, `web/src/lib/focus.ts` e `web/src/hooks/useFocusSync.ts`; `web/src/components/DayView.tsx` e `web/src/components/cards/DayCards.tsx`.
+- Resumo da semana: `weekly.py`, `web/src/lib/later.ts` e `web/src/components/cards/LaterCards.tsx`, com os testes `tests/test_weekly.py`, `web/src/lib/later.test.ts` e `web/e2e/later.e2e.ts`.
 - Testes: `tests/test_day.py`, `tests/test_focus.py` (relógio injetável), `web/src/lib/focus.test.ts`, `web/src/lib/day.test.ts` e dois testes visuais em `web/e2e/hud.e2e.ts`.

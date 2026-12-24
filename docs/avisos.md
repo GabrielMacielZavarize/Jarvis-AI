@@ -86,6 +86,10 @@ JARVIS_NETWORK_WATCH=true
 
 A [sessão de foco](dia-a-dia.md#foco-foc-47) também avisa pelo motor, com o assunto `focus`: "Hora da pausa", "De volta ao foco", "Sessão de foco concluída" e, com a presença ligada, "Foco retomado" quando você volta. A prioridade é normal: com o link aberto o Jarvis fala; com o link fechado o aviso fica no HUD e, com o [ícone da bandeja](bandeja.md#avisos-do-jarvis-na-bandeja), vira notificação do Windows. Nunca abre o navegador. O assunto é `focus` ("para de me avisar sobre o foco"). Vale também com `JARVIS_PROACTIVE=false`: sem o motor, o aviso vai só para a bandeja e para a aba aberta.
 
+### Fim de tarefa em segundo plano e resumo da semana
+
+O fim de uma [tarefa em segundo plano](segundo-plano.md) (assunto `jobs`) e o [resumo da semana](dia-a-dia.md#resumo-da-semana-sem-50) que sai sozinho na sexta (assunto `weekly`) também passam pelo motor, com prioridade normal: com o link aberto o Jarvis fala; com o link fechado fica no HUD. O fim de tarefa também vai [ao celular](#no-celular) com você longe do PC. "Para de me avisar sobre pesquisas" ou "sobre a semana" silencia.
+
 ## Como ele avisa
 
 Quem vigia é o servidor do HUD, que sobe com o `jarvis.py` e fica de pé o tempo todo. Cada aviso tem uma prioridade:
@@ -101,6 +105,45 @@ Com o link aberto, o agente pergunta ao servidor a cada 2 s (`/api/proactive/nex
 Com o link fechado, o aviso importante faz o mesmo que a palavra de ativação: bipe, a aba conecta sozinha (ou o servidor abre o navegador) e a primeira fala do Jarvis é o aviso, no lugar da saudação. Se `JARVIS_WAKE_SILENCE_SECONDS` for maior que 0, o link fecha de novo depois desse silêncio, mesmo sem a palavra de ativação ligada.
 
 Os avisos que ficam só no HUD aparecem como notificação e painel "Aviso" e entram no registro de atividades. Se nenhuma aba estiver aberta, os últimos 10 esperam a próxima.
+
+## No celular
+
+Protocolo CEL-48. Com você longe do PC, os avisos importantes também vão para o celular, pelo [ntfy](https://ntfy.sh) (app grátis para Android e iPhone, sem conta) e/ou por um bot do Telegram.
+
+```env
+JARVIS_PUSH=true
+JARVIS_PUSH_VIA=ntfy            # ntfy, telegram ou ntfy,telegram
+JARVIS_PUSH_NTFY_SERVER=https://ntfy.sh
+JARVIS_PUSH_NTFY_TOPIC=         # vazio: o Jarvis gera um aleatório
+JARVIS_TELEGRAM_BOT_TOKEN=      # só para o Telegram
+JARVIS_TELEGRAM_CHAT_ID=
+JARVIS_PUSH_DETAILS=false       # true manda o texto inteiro do aviso
+JARVIS_PUSH_IDLE_MINUTES=10
+JARVIS_PUSH_ALWAYS=false        # true manda mesmo com você no PC (para testar)
+```
+
+### Como ligar
+
+- **ntfy**: ligue `JARVIS_PUSH=true`, reinicie o Jarvis e rode `python doctor.py`. Ele mostra o endereço do tópico (`https://ntfy.sh/jarvis-...`), que também aparece no painel "Avisos no celular" da área Sistema do HUD. No app do ntfy, toque em "+" e assine esse tópico. O nome do tópico funciona como senha: quem souber o nome lê os avisos. O gerado tem uns 140 bits aleatórios e fica em `avisos_celular.json` (fora do git); para trocar, apague o arquivo. Com um servidor próprio do ntfy, ponha o endereço em `JARVIS_PUSH_NTFY_SERVER` e, se ele pedir login, o token em `JARVIS_PUSH_NTFY_TOKEN`.
+- **Telegram**: crie um bot com o @BotFather, mande qualquer mensagem para ele e pegue o seu `chat_id` (por exemplo em `https://api.telegram.org/bot<token>/getUpdates`). Ponha os dois no `.env` e `JARVIS_PUSH_VIA=telegram` (ou `ntfy,telegram`).
+- "Jarvis, manda um teste pro meu celular" (ou o botão "Mandar teste" do painel) manda na hora, mesmo com você no PC.
+
+### O que vai
+
+Só o importante: prioridade alta ou crítica (bateria em 20% e 10%, lembrete) e estes assuntos mesmo com prioridade normal: lembrete com hora, reunião chegando (AGD-27), certificado vencendo, aparelho novo no Wi-Fi, erro na janela vigiada e fim de [tarefa em segundo plano](segundo-plano.md). Download, CPU, disco, tarefas do dia e foco ficam só no PC.
+
+### Quando vai
+
+- **Só com você longe do PC**: a [presença](camera-e-presenca.md) diz que você saiu, a tela está bloqueada, ou (sem a presença) o teclado e o mouse estão parados há `JARVIS_PUSH_IDLE_MINUTES`. Com a presença vendo você na frente do PC, nada vai, mesmo parado lendo. Com o link aberto o Jarvis já está falando, então também não vai.
+- **Respeita o resto do motor**: o horário de silêncio (lá, só o crítico), os assuntos silenciados ("para de me avisar sobre a rede" vale para o celular também) e o [foco](#durante-o-foco): o que espera o fim do bloco só vai ao celular quando sai.
+- **Sem spam**: no máximo um envio por minuto; o que chega nesse meio tempo vai junto num envio só ("3 avisos do Jarvis"). No máximo 12 por hora; passando disso, o resto espera. O crítico não espera o minuto.
+- **Pausar**: "para de mandar aviso no celular" pausa (fica no `avisos_celular.json` e vale depois de reiniciar); "pode voltar a mandar no celular" volta. O `JARVIS_PUSH=false` desliga de vez.
+
+### O que o celular recebe
+
+Por padrão, nada sensível: o título do aviso ("Certificado", "Reunião às 14:00", "Pesquisa pronta") e, de um lembrete, o texto curto (até 60 letras, e nada se ele tiver cara de senha, cartão ou documento). O corpo diz "Abra o Jarvis para ver.". Com `JARVIS_PUSH_DETAILS=true` vai o texto inteiro do aviso. Lembre que o ntfy.sh e o Telegram são serviços de terceiros: o texto passa por eles.
+
+O token do Telegram e o do ntfy ficam só no `.env` e nunca aparecem em log, resultado de ferramenta ou HUD. Sem `JARVIS_PROACTIVE=true`, só o aviso de reunião e o fim das tarefas em segundo plano chegam ao celular.
 
 ## Durante o foco
 

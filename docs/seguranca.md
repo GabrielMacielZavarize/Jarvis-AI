@@ -220,6 +220,10 @@ O `/api/proactive/next` só atende o próprio computador (`Host` local e sem `Se
 
 O `lembretes.json` é gravado de forma atômica, com uma trava de arquivo entre o agente e o servidor. Um arquivo ilegível é guardado como `lembretes.corrompido-<data>.json`. A fila dos avisos segurados durante o foco mora nele e é validada entrada por entrada ao ler: o que não tem a forma de um aviso é descartado.
 
+Os avisos no celular (CEL-48) só levam, por padrão, o título do aviso e o texto curto de um lembrete (nada se ele tiver cara de senha, cartão ou documento); o texto inteiro só com `JARVIS_PUSH_DETAILS=true`. Eles passam pelo ntfy ou pelo Telegram, serviços de terceiros. O tópico do ntfy funciona como senha e fica em `avisos_celular.json` (fora do git); os tokens ficam só no `.env` e nunca aparecem em log nem no HUD. Mandar o teste ou pausar pelo `/api/push` só o próprio PC.
+
+As tarefas em segundo plano (SEG-49) só leem: pesquisa, um pedido ao site (pela trava de IP público do Olho de Deus) e os nomes da pasta Downloads. O texto da web é limpo antes de ir ao modelo e volta ao Jarvis dentro do aviso, marcado como dado ([segundo-plano.md](segundo-plano.md#segurança)).
+
 O `rede_aparelhos.json` (aparelhos vistos no Wi-Fi, com MAC, IP e o nome que você deu) é pessoal e fica fora do git. Só o próprio PC o lê ou edita pelo HUD, e só com `JARVIS_OSINT_NETWORK=true`; o aviso de aparelho novo só lê a tabela ARP que o sistema já tem, sem mandar pacote a ninguém.
 
 ## Painel de saúde

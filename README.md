@@ -88,9 +88,10 @@ Linux, macOS, OpenAI e as demais opções estão em [docs/instalacao.md](docs/in
 | Integrações MCP (GitHub, Notion...) | [integracoes.md](docs/integracoes.md) |
 | Ferramentas sob demanda | [ferramentas-sob-demanda.md](docs/ferramentas-sob-demanda.md) |
 | Casa inteligente (Home Assistant) | [casa.md](docs/casa.md) |
-| Avisos e lembretes | [avisos.md](docs/avisos.md) |
+| Avisos e lembretes, também no celular | [avisos.md](docs/avisos.md) |
+| Tarefas em segundo plano | [segundo-plano.md](docs/segundo-plano.md) |
 | Celular na rede de casa | [celular.md](docs/celular.md) |
-| Dia a dia: tarefas, briefing, foco, cotações e rede | [dia-a-dia.md](docs/dia-a-dia.md) |
+| Dia a dia: tarefas, briefing, foco, cotações, rede e resumo da semana | [dia-a-dia.md](docs/dia-a-dia.md) |
 | Olho de Deus (consultas em fontes públicas) | [olho-de-deus.md](docs/olho-de-deus.md) |
 | Painel de saúde | [saude.md](docs/saude.md) |
 | Ícone na bandeja do Windows | [bandeja.md](docs/bandeja.md) |
