@@ -26,6 +26,7 @@ from jarvis.memory import diary  # noqa: E402
 from jarvis.day import focus  # noqa: E402
 from jarvis.core import health  # noqa: E402
 from jarvis.memory import memory  # noqa: E402
+from jarvis.memory import memory_store
 from jarvis.day import netcheck  # noqa: E402
 from jarvis.osint import netwatch  # noqa: E402
 from jarvis.core import personas  # noqa: E402
@@ -41,8 +42,9 @@ def _isolated_data_dir(tmp_path, monkeypatch):
     """Quem resolve a pasta na hora (backup, doctor, banco) cai numa pasta só deste teste."""
     monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "dados"))
     monkeypatch.setattr(data_dir, "LEGACY_DIR", None)
-    monkeypatch.setattr(memory, "MEMORY_FILE", tmp_path / "memoria.json")
+    monkeypatch.setattr(memory_store, "MEMORY_FILE", tmp_path / "memoria.json")
     monkeypatch.setattr(memory, "VECTORS_FILE", tmp_path / "memoria_vetores.json")
+    monkeypatch.setattr(memory_store, "VECTORS_FILE", tmp_path / "memoria_vetores.json")
     monkeypatch.setattr(diary, "DIARY_FILE", tmp_path / "diario.json")
 
 

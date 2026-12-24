@@ -39,6 +39,7 @@ from jarvis.memory.memory import (
 from jarvis.core.prompts import build_agent_instructions
 from jarvis.core.settings import load_settings
 from jarvis.tools import build_tools
+from partes import MEMORY, in_all
 
 from test_tools import FakeHistory, FakeMessage, FakeRunContext
 
@@ -62,12 +63,15 @@ class MemoryFileTestCase(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "memoria.json"
         self.vectors_path = Path(folder.name) / "memoria_vetores.json"
+        embeddings = EmbeddingConfig()
         for target, value in (
-            ("jarvis.memory.memory.MEMORY_FILE", self.path),
+            ("jarvis.memory.memory_store.MEMORY_FILE", self.path),
             ("jarvis.memory.memory.VECTORS_FILE", self.vectors_path),
+            ("jarvis.memory.memory_store.VECTORS_FILE", self.vectors_path),
             ("jarvis.memory.memory.INTENT_WAIT_SECONDS", 0),
             # Sem embeddings por padrão: build_tools de outros testes liga a busca pelo sentido.
-            ("jarvis.memory.memory.EMBEDDINGS", EmbeddingConfig()),
+            ("jarvis.memory.memory.EMBEDDINGS", embeddings),
+            ("jarvis.memory.memory_vectors.EMBEDDINGS", embeddings),
         ):
             patcher = patch(target, value)
             patcher.start()
@@ -236,7 +240,7 @@ class MemoryStoreTests(MemoryFileTestCase):
         self.assertEqual(load_memories(), [])
 
     def test_memory_is_capped(self) -> None:
-        with patch("jarvis.memory.memory.MAX_MEMORIES", 2):
+        with patch("jarvis.memory.memory_store.MAX_MEMORIES", 2):
             add_memory("Fato um")
             add_memory("Fato dois")
             with self.assertRaises(MemoryRefused):
@@ -500,7 +504,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
         memory.EMBEDDINGS.api_key = "test-key"
         memory.EMBEDDINGS.model = "embedding-falso"
         self.embedder = FakeEmbedder()
-        patcher = patch("jarvis.memory.memory.embed_texts", self.embedder)
+        patcher = in_all(MEMORY, "embed_texts", self.embedder)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.project = add_memory("Trabalha no Jarvis-AI à noite", "trabalho", now=MONDAY).memory
@@ -611,7 +615,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
             release.wait(2)
             raise OSError("respondeu tarde demais")
 
-        with patch("jarvis.memory.memory.embed_texts", slow), patch("jarvis.memory.memory.RECALL_EMBED_TIMEOUT_S", 0.05):
+        with in_all(MEMORY, "embed_texts", slow), patch("jarvis.memory.memory.RECALL_EMBED_TIMEOUT_S", 0.05):
             result = await self.ask("qual é a minha cidade?", "Criciúma")
         release.set()
 

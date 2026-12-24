@@ -34,6 +34,7 @@ from jarvis.memory.diary import (
 from jarvis.memory.memory import EmbeddingConfig
 from jarvis.core.settings import load_settings
 from jarvis.tools import build_tools
+from partes import MEMORY, in_all
 
 from test_memory import FakeEmbedder
 from test_tools import FakeMessage, FakeRunContext
@@ -95,7 +96,7 @@ class DiaryTestCase(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(patcher.stop)
         # Sem embeddings por padrão; os testes da busca pelo sentido ligam com o embedder falso.
         self.embeddings = EmbeddingConfig()
-        for module in ("jarvis.memory.memory", "jarvis.memory.diary"):
+        for module in ("jarvis.memory.memory", "jarvis.memory.memory_vectors", "jarvis.memory.diary"):
             patcher = patch(f"{module}.EMBEDDINGS", self.embeddings)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -497,7 +498,7 @@ class SettingsTests(unittest.TestCase):
         names = {tool.__name__ for tool in build_tools(settings)}
         self.assertFalse({"diary_lookup", "forget_diary"} & names)
 
-        with patch("jarvis.memory.memory.EMBEDDINGS", EmbeddingConfig()), patch("jarvis.memory.diary.CONFIG", diary.DiaryConfig()):
+        with in_all(MEMORY, "EMBEDDINGS", EmbeddingConfig()), patch("jarvis.memory.diary.CONFIG", diary.DiaryConfig()):
             on = load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_MEMORY": "false"})
             names = {tool.__name__ for tool in build_tools(on)}
             self.assertTrue({"diary_lookup", "forget_diary"} <= names)

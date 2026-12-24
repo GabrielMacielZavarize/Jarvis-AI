@@ -104,3 +104,4 @@ COMPUTER_USE = (
 )
 TOOLS = ("jarvis.tools", "jarvis.tools.common", "jarvis.tools.info", "jarvis.tools.session", "jarvis.tools.mail")
 CALENDAR = ("jarvis.alerts.calendar_tools", "jarvis.alerts.calendar_base", "jarvis.alerts.calendar_api")
+MEMORY = ("jarvis.memory.memory", "jarvis.memory.memory_store", "jarvis.memory.memory_vectors")

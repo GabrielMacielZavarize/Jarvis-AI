@@ -20,13 +20,14 @@ from jarvis.core import confirmation
 from jarvis.pc import dictation
 from jarvis.pc import installer
 from jarvis.memory import memory
+from jarvis.memory import memory_store
 from jarvis.alerts import routines
 from jarvis.alerts.calendar_tools import PENDING_CALENDAR_KEY, confirm_calendar_change
 from jarvis.core.confirmation import ConfirmAction, parse_confirmation
 from evals.harness import load_cases
 from jarvis.integrations.mcp_client import PENDING_MCP_KEY, ServerConfig, confirm_mcp_action
 from test_computer_use import FakeDesktop, FakeWatch, context, located, plan
-from partes import COMPUTER_USE, TOOLS, in_all
+from partes import COMPUTER_USE, MEMORY, TOOLS, in_all
 from test_tools import FakeMessage, FakeRunContext
 from jarvis.tools import PENDING_EMAIL_KEY, build_email_tools
 from jarvis.core.settings import load_settings
@@ -281,8 +282,8 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "memoria.json"
         for item in (
-            patch.object(memory, "MEMORY_FILE", self.path),
-            patch.object(memory, "VECTORS_FILE", Path(folder.name) / "memoria_vetores.json"),
+            patch.object(memory_store, "MEMORY_FILE", self.path),
+            in_all(MEMORY, "VECTORS_FILE", Path(folder.name) / "memoria_vetores.json"),
             patch.object(memory, "INTENT_WAIT_SECONDS", 0),
             patch("jarvis.memory.memory.show_card", AsyncMock()),
             patch("jarvis.memory.memory.tool_status", AsyncMock()),
