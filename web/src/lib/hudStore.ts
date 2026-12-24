@@ -97,7 +97,7 @@ interface HudState {
   hands: HandFrame | null;
   /** PRS-25 as last polled (null: off or the server did not answer). */
   presence: PresenceState | null;
-  /** VID-49: se a voz da confirmação de cada código foi reconhecida (os códigos mais recentes). */
+  /** VID-51: se a voz da confirmação de cada código foi reconhecida (os códigos mais recentes). */
   voiceChecks: Record<string, VoiceCheck>;
   /** The conversation on screen, so the Câmera panel can show what Jarvis said about a photo. */
   transcript: ChatLine[];

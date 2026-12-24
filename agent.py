@@ -84,7 +84,7 @@ async def jarvis_agent(ctx: agents.JobContext):
     ctx.add_shutdown_callback(lambda: _cancel(persona_task))
 
     if settings.voiceprint_enabled:
-        # VID-49: guarda as últimas falas para conferir a voz da frase de confirmação.
+        # VID-51: guarda as últimas falas para conferir a voz da frase de confirmação.
         from voiceprint import attach as attach_voiceprint
 
         attach_voiceprint(runtime.session, settings.voiceprint_threshold)

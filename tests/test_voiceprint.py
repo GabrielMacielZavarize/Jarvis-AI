@@ -1,4 +1,4 @@
-"""Voz do dono (VID-49): o código de confirmação só vale na voz cadastrada. Tudo com embeddings falsos."""
+"""Voz do dono (VID-51): o código de confirmação só vale na voz cadastrada. Tudo com embeddings falsos."""
 
 from __future__ import annotations
 

@@ -192,7 +192,7 @@ def main() -> int:
     parser.add_argument(
         "--cadastrar-voz",
         action="store_true",
-        help="Cadastra a sua voz para os códigos de confirmação (VID-49) e sai. Feche o Jarvis antes.",
+        help="Cadastra a sua voz para os códigos de confirmação (VID-51) e sai. Feche o Jarvis antes.",
     )
     args = parser.parse_args()
     if args.cadastrar_voz:

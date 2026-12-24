@@ -1,4 +1,4 @@
-"""Voz do dono (VID-49): confere se quem fala a frase de confirmação é o dono do PC.
+"""Voz do dono (VID-51): confere se quem fala a frase de confirmação é o dono do PC.
 
 Uso:
     python voiceprint.py --enroll   # cadastra a sua voz pelo microfone do PC (ou: python jarvis.py --cadastrar-voz)
@@ -626,7 +626,7 @@ async def owner_voice(
     context: RunContext,
     action: Literal["start", "finish", "cancel", "status", "forget"],
 ) -> str:
-    """Owner voice ID (VID-49) for the spoken confirmation codes: only the owner's voice confirms.
+    """Owner voice ID (VID-51) for the spoken confirmation codes: only the owner's voice confirms.
 
     "Jarvis, aprende a minha voz" = start (then the user reads the phrases you get back, one at a
     time) and finish once he read them all. "Cancela o cadastro da voz" = cancel. "Minha voz está
@@ -728,7 +728,7 @@ def enroll_cli(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Voz do dono (VID-49): cadastro e teste da voz das confirmações.")
+    parser = argparse.ArgumentParser(description="Voz do dono (VID-51): cadastro e teste da voz das confirmações.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--enroll", action="store_true", help="Cadastra a sua voz (só a impressão, sem áudio).")
     group.add_argument("--test", action="store_true", help="Grava uma frase e mostra a semelhança com a voz cadastrada.")

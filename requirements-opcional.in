@@ -3,5 +3,5 @@
 #   uv pip compile requirements-opcional.in --universal --python-version 3.11 -o requirements-opcional.txt
 # Instale com: pip install -r requirements-opcional.txt
 
-# Voz do dono (VID-49, JARVIS_VOICE_ID=true): impressão da voz na CPU, sem torch (docs/voz-do-dono.md)
+# Voz do dono (VID-51, JARVIS_VOICE_ID=true): impressão da voz na CPU, sem torch (docs/voz-do-dono.md)
 sherpa-onnx

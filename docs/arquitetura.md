@@ -51,7 +51,7 @@ As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), 
 | `screen_watch.py` | Vigia de janela (OLH-35): lê o texto da janela vigiada no servidor do HUD e avisa erros novos pelos avisos proativos |
 | `dictation.py` | Modo ditado (DIT-29): transcrições da fala, comandos falados e teclado do MOU-20 |
 | `confirmation.py` | A frase "confirmar <código>", tolerante à transcrição de voz, e a checagem da voz do dono quando ligada |
-| `voiceprint.py` | Voz do dono (VID-49): buffer das últimas falas (um `AudioInput` encadeado na sessão), impressão da voz pelo sherpa-onnx, `voz_dono.json`, a ferramenta `owner_voice` e o cadastro pelo terminal |
+| `voiceprint.py` | Voz do dono (VID-51): buffer das últimas falas (um `AudioInput` encadeado na sessão), impressão da voz pelo sherpa-onnx, `voz_dono.json`, a ferramenta `owner_voice` e o cadastro pelo terminal |
 | `memory.py` | Memória entre conversas (`memoria.json`), busca pelo sentido, filtro de segredos e painel |
 | `diary.py` | Diário das conversas (DIA-36): resumo no fim do link pelo Gemini, `diario.json`, busca por data e pelo sentido e painel |
 | `tasks.py` | Tarefas e notas (TAR-43): `tarefas.json`, prazos falados, ferramentas e as rotas `/api/tasks` |
@@ -65,6 +65,9 @@ As ferramentas que vão à rede rodam fora do event loop (`asyncio.to_thread`), 
 | `context_triggers.py` | Rotinas por contexto: gatilhos, sondas (processos, foco, áudio, Wi-Fi, presença) e o vigia no servidor |
 | `calendar_tools.py` | Google Agenda (AGD-27): login OAuth, datas em português, ferramentas e avisos de reunião |
 | `proactive.py` | Avisos proativos (PRO-28): `lembretes.json` (lembretes, silêncio e a fila dos avisos segurados no foco), monitores (incluindo o vigia de certificados e o aviso de aparelho novo do ODD-42), prioridade, silêncio e ferramentas |
+| `push.py` | Avisos no celular (CEL-48): ouvinte do motor de avisos, quem está longe do PC, limite de envio, ntfy e Telegram, `avisos_celular.json` (tópico e pausa) e as rotas `/api/push` |
+| `background_jobs.py` | Tarefas em segundo plano (SEG-49): pesquisa, site e download fora do event loop, `segundo_plano.json`, as rotas `/api/jobs` e as ferramentas |
+| `weekly.py` | Resumo da semana (SEM-50): `semana.json` (blocos de foco e avisos marcantes), as contas, o texto pelo Gemini, o monitor da sexta e a rota `/api/weekly` |
 | `netwatch.py` | Aparelhos vistos na rede (ODD-42): `rede_aparelhos.json`, aprendizado em silêncio, endereço privado e o que o HUD edita |
 | `camera.py` | Dono único da webcam (`CameraHub`): captura, feed MJPEG e fotos |
 | `vision.py` | Ferramentas de visão: `look_at_camera`, `camera_view` e envio de imagens ao modelo |
@@ -99,7 +102,7 @@ E o HUD, em `web/src`:
 
 ## Arquivos locais
 
-Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `voz_dono.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `saude.db`, `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
+Ficam na pasta do projeto, fora do git: `.env`, `memoria.json`, `memoria_vetores.json`, `diario.json`, `rotinas.json`, `lembretes.json`, `layouts.json`, `telas.json`, `atalhos.json`, `gestos.json`, `gestos_calibracao.json`, `voz.json`, `persona.json`, `modelos.json`, `presenca_rosto.json`, `voz_dono.json`, `aparelhos.json`, `mcp.json`, `tarefas.json`, `rede.json`, `rede_aparelhos.json`, `avisos_celular.json`, `segundo_plano.json`, `semana.json`, `saude.db`, `google_credentials.json`, `google_token.json` e as pastas `.jarvis-tls/` e `logs/`.
 
 ## Referências
 

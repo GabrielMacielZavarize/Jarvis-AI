@@ -9,7 +9,7 @@ describe('toolCode', () => {
     expect(toolCode('mcp')).toBe('MCP-32');
     expect(toolCode('use_tools')).toBe('FER-33');
     expect(toolCode('watch_screen')).toBe('OLH-35');
-    expect(toolCode('owner_voice')).toBe('VID-49');
+    expect(toolCode('owner_voice')).toBe('VID-51');
   });
 
   it('falls back to a generic code for unknown tools', () => {

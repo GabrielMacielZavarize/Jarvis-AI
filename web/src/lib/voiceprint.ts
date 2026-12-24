@@ -1,4 +1,4 @@
-/** VID-49: se a frase de confirmação foi falada pela voz cadastrada do dono (voiceprint.py). */
+/** VID-51: se a frase de confirmação foi falada pela voz cadastrada do dono (voiceprint.py). */
 export type VoiceCheckStatus = 'verified' | 'rejected' | 'blocked' | 'unheard' | 'off';
 
 export interface VoiceCheck {

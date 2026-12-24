@@ -1,6 +1,6 @@
 # Voz do dono
 
-O código de confirmação ([seguranca.md](seguranca.md#confirmação-por-voz)) é falado em voz alta: o Jarvis lê os dígitos, então quem estiver no cômodo ouve e pode repetir "confirmar 482913". A voz do dono (VID-49) fecha essa brecha. Com ela ligada e a sua voz cadastrada, a frase de confirmação só vale quando é dita por você.
+O código de confirmação ([seguranca.md](seguranca.md#confirmação-por-voz)) é falado em voz alta: o Jarvis lê os dígitos, então quem estiver no cômodo ouve e pode repetir "confirmar 482913". A voz do dono (VID-51) fecha essa brecha. Com ela ligada e a sua voz cadastrada, a frase de confirmação só vale quando é dita por você.
 
 Vale para todas as confirmações por código: enviar email, instalar app, mexer na agenda, cliques arriscados do mouse, ferramentas MCP que escrevem e a casa (porta, portão, alarme). O resto do Jarvis não muda: qualquer pessoa continua podendo conversar com ele.
 

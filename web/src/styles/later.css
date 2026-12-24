@@ -1,0 +1,107 @@
+/* ───────────────── Celular (CEL-48), segundo plano (SEG-49) e semana (SEM-50) ───────────────── */
+
+.jobs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.job {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: rgb(var(--c-primary-rgb) / 0.045);
+}
+.job__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.job__state {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: calc(11.5px * var(--ts, 1));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-accent);
+}
+.job--done .job__state {
+  color: var(--c-ok);
+}
+.job--failed .job__state {
+  color: var(--c-danger);
+}
+.job--cancelled .job__state {
+  color: var(--text-faint);
+}
+.job__label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: calc(15px * var(--ts, 1));
+  color: var(--text);
+}
+.job__time {
+  font-family: var(--font-mono);
+  font-size: calc(11.5px * var(--ts, 1));
+  color: var(--text-faint);
+}
+.job__result,
+.week__summary {
+  margin: 0;
+  font-size: calc(14.5px * var(--ts, 1));
+  line-height: 1.45;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.week__summary {
+  color: var(--text);
+}
+.week__stats {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+.week__stats small {
+  display: block;
+}
+.week__list span,
+.push__topic span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: calc(11.5px * var(--ts, 1));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.week__list ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: calc(14px * var(--ts, 1));
+  color: var(--text-dim);
+}
+.push__topic {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.push__topic code {
+  font-family: var(--font-mono);
+  font-size: calc(15px * var(--ts, 1));
+  color: var(--text);
+  user-select: all;
+}
+.push__topic a {
+  font-size: calc(13px * var(--ts, 1));
+  color: var(--c-accent);
+}
+.push__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

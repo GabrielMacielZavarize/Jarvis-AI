@@ -20,6 +20,7 @@ import {
   WeatherBody,
 } from './Cards';
 import { BriefingBody, QuotesBody, SpeedBody, TasksBody } from './DayCards';
+import { JobsBody, WeeklyBody } from './LaterCards';
 import { OsintBody } from './OsintCard';
 
 /** O corpo de cada painel projetado. Fica num pedaço à parte do pacote: só vem quando algo é projetado. */
@@ -75,5 +76,9 @@ function panelBody(card: HudCard, expanded: boolean) {
       return <QuotesBody data={card.data} />;
     case 'speed':
       return <SpeedBody data={card.data} />;
+    case 'jobs':
+      return <JobsBody data={card.data} />;
+    case 'weekly':
+      return <WeeklyBody data={card.data} />;
   }
 }

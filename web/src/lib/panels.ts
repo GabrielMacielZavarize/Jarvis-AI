@@ -1,6 +1,7 @@
 import { calendarDetail } from './calendar';
 import { diaryDetail } from './diaryLink';
 import { formatDuration } from './format';
+import { jobsSummary, weekRange } from './later';
 import type { CardKind, HudCard, HudPanelAction, HudRequest, PanelInfo } from './types';
 
 /**
@@ -30,6 +31,8 @@ export const PANEL_META: Record<CardKind, { code: string; title: string; aliases
   briefing: { code: 'BRF-46', title: 'Briefing', aliases: ['resumo', 'dia', 'bom dia', 'hoje'] },
   quotes: { code: 'COT-44', title: 'Cotações', aliases: ['cotacao', 'dolar', 'euro', 'bitcoin', 'moedas', 'cambio', 'conversao'] },
   speed: { code: 'RED-45', title: 'Rede', aliases: ['internet', 'velocidade', 'conexao', 'ping', 'wifi'] },
+  jobs: { code: 'SEG-49', title: 'Segundo plano', aliases: ['tarefas em segundo plano', 'pesquisa em andamento', 'vigia', 'jobs'] },
+  weekly: { code: 'SEM-50', title: 'Semana', aliases: ['resumo da semana', 'semanal', 'minha semana'] },
   osint: { code: 'ODD-42', title: 'Olho de Deus', aliases: ['olho', 'consulta', 'osint', 'ip', 'dominio', 'link', 'cnpj', 'cep', 'vazamento', 'rede'] },
 };
 
@@ -107,6 +110,10 @@ export function panelDetail(card: HudCard, now = Date.now()): string {
       return card.data.conversion ? `${card.data.conversion.from} → ${card.data.conversion.to}` : card.data.items.map((item) => item.code).join(', ');
     case 'speed':
       return card.data.verdict?.label ?? '';
+    case 'jobs':
+      return jobsSummary(card.data);
+    case 'weekly':
+      return weekRange(card.data);
   }
 }
 
