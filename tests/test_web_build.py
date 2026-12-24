@@ -7,8 +7,8 @@ from pathlib import Path
 
 from unittest.mock import patch
 
-import jarvis
-from jarvis import _build_stale, _dependencies_stale
+from jarvis import launcher as jarvis
+from jarvis.launcher import _build_stale, _dependencies_stale
 
 
 class WebDependenciesTests(unittest.TestCase):
@@ -65,7 +65,7 @@ class WebBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             web = self.web(folder)
             self.build(web, 500)  # mais velho que as fontes
-            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.shutil.which", return_value="npm"), patch("jarvis._dependencies_stale", return_value=False), patch("jarvis.subprocess.run") as run:
+            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.launcher.shutil.which", return_value="npm"), patch("jarvis.launcher._dependencies_stale", return_value=False), patch("jarvis.launcher.subprocess.run") as run:
                 self.assertTrue(jarvis._ensure_web_build(False))
             run.assert_called_once_with(["npm", "run", "build"], cwd=web, check=True)
 
@@ -73,7 +73,7 @@ class WebBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             web = self.web(folder)
             self.build(web, 9_000)
-            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.subprocess.run") as run:
+            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.launcher.subprocess.run") as run:
                 self.assertTrue(jarvis._ensure_web_build(False))
             run.assert_not_called()
 
@@ -83,16 +83,16 @@ class WebBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             web = self.web(folder)
             self.build(web, 500)
-            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.shutil.which", return_value=None):
+            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.launcher.shutil.which", return_value=None):
                 self.assertTrue(jarvis._ensure_web_build(False))
             failure = subprocess.CalledProcessError(1, "npm")
-            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.shutil.which", return_value="npm"), patch("jarvis._dependencies_stale", return_value=False), patch("jarvis.subprocess.run", side_effect=failure):
+            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.launcher.shutil.which", return_value="npm"), patch("jarvis.launcher._dependencies_stale", return_value=False), patch("jarvis.launcher.subprocess.run", side_effect=failure):
                 self.assertTrue(jarvis._ensure_web_build(False))
 
     def test_first_build_needs_node(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             web = self.web(folder)
-            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.shutil.which", return_value=None):
+            with patch.object(jarvis, "WEB_DIR", web), patch("jarvis.launcher.shutil.which", return_value=None):
                 self.assertFalse(jarvis._ensure_web_build(False))
 
 

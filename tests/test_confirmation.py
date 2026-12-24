@@ -4,8 +4,8 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
-import confirmation
-from confirmation import (
+from jarvis.core import confirmation
+from jarvis.core.confirmation import (
     confirmation_phrase,
     digits_from_tokens,
     normalize_code,

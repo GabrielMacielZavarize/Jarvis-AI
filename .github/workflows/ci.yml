@@ -40,7 +40,7 @@ jobs:
           path: .cache/models
           key: mediapipe-models-v1
       - name: Modelo do detector de rosto
-        run: python -c "import presence; presence.ensure_model(presence.DETECTOR_MODEL)"
+        run: python -c "from jarvis.vision import presence; presence.ensure_model(presence.DETECTOR_MODEL)"
       # Gravar os .pyc no meio da primeira execução travava o test_dictation no runner (sem o .pyc ou com
       # ele já compilado passa). Um teste preso mais de 60 s despeja a pilha de todas as threads no log.
       - name: pytest

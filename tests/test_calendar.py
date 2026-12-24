@@ -12,9 +12,9 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-import calendar_tools
-import confirmation
-from calendar_tools import (
+from jarvis.alerts import calendar_tools
+from jarvis.core import confirmation
+from jarvis.alerts.calendar_tools import (
     PENDING_CALENDAR_KEY,
     TZ,
     CalendarError,
@@ -38,10 +38,10 @@ from calendar_tools import (
     resumo_do_dia,
     run_reminder_loop,
 )
-from confirmation import parse_confirmation
-from server import CALENDAR_TOOL_NAMES, create_app
-from settings import SettingsError, load_settings
-from wake_hub import REMINDER_TTL_S, WakeHub, hud_events
+from jarvis.core.confirmation import parse_confirmation
+from jarvis.server.server import CALENDAR_TOOL_NAMES, create_app
+from jarvis.core.settings import SettingsError, load_settings
+from jarvis.voice.wake_hub import REMINDER_TTL_S, WakeHub, hud_events
 
 from test_tools import FakeMessage, FakeRunContext
 

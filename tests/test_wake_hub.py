@@ -10,10 +10,10 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from personas import save_persona, saved_persona
-from server import create_app
-from settings import load_settings
-from wake_hub import PENDING_BROWSER_S, PENDING_WAKE_S, WakeHub, hud_events
+from jarvis.core.personas import save_persona, saved_persona
+from jarvis.server.server import create_app
+from jarvis.core.settings import load_settings
+from jarvis.voice.wake_hub import PENDING_BROWSER_S, PENDING_WAKE_S, WakeHub, hud_events
 
 LIVEKIT_ENV = {
     "GOOGLE_API_KEY": "test-key",
@@ -221,7 +221,7 @@ class WakeEndpointTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = Path(folder.name) / "persona.json"
-        patcher = patch("personas.PERSONA_FILE", path)
+        patcher = patch("jarvis.core.personas.PERSONA_FILE", path)
         patcher.start()
         self.addCleanup(patcher.stop)
         return path

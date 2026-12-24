@@ -6,10 +6,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import requests
 
-import confirmation
-from confirmation import spoken_digits
-from settings import load_settings
-from tools import (
+from jarvis.core import confirmation
+from jarvis.core.confirmation import spoken_digits
+from jarvis.core.settings import load_settings
+from jarvis.tools import (
     PENDING_EMAIL_KEY,
     assemble_email_address,
     build_email_tools,
@@ -97,7 +97,7 @@ class FakeSMTP:
 
 
 class WeatherToolTests(unittest.IsolatedAsyncioTestCase):
-    @patch("tools.requests.get")
+    @patch("jarvis.tools.requests.get")
     async def test_get_weather_success(self, mock_get) -> None:
         mock_get.side_effect = [
             FakeResponse(
@@ -129,7 +129,7 @@ class WeatherToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("São Paulo, Brasil", result)
         self.assertIn("24°C", result)
 
-    @patch("tools.requests.get")
+    @patch("jarvis.tools.requests.get")
     async def test_get_weather_city_not_found(self, mock_get) -> None:
         mock_get.return_value = FakeResponse({"results": []})
 
@@ -137,7 +137,7 @@ class WeatherToolTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result, "Cidade 'Cidade Inexistente' não encontrada.")
 
-    @patch("tools.requests.get")
+    @patch("jarvis.tools.requests.get")
     async def test_get_weather_http_failure(self, mock_get) -> None:
         mock_get.return_value = FakeResponse(
             {},
@@ -153,7 +153,7 @@ class WeatherToolTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SearchToolTests(unittest.IsolatedAsyncioTestCase):
-    @patch("tools.DDGS")
+    @patch("jarvis.tools.DDGS")
     async def test_search_web_success(self, mock_ddgs) -> None:
         mock_ddgs.return_value.text.return_value = [
             {
@@ -168,7 +168,7 @@ class SearchToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Jarvis Project", result)
         self.assertIn("https://example.com/jarvis", result)
 
-    @patch("tools.DDGS")
+    @patch("jarvis.tools.DDGS")
     async def test_search_web_failure(self, mock_ddgs) -> None:
         mock_ddgs.return_value.text.side_effect = RuntimeError("offline")
 
@@ -242,7 +242,7 @@ class EmailToolTests(unittest.IsolatedAsyncioTestCase):
         code = await self._draft(context)
         context.session.history = FakeHistory([FakeMessage(role="user", text_content=heard.format(code=code))])
         smtp = MagicMock(wraps=FakeSMTP)
-        with patch("tools.smtplib.SMTP", smtp):
+        with patch("jarvis.tools.smtplib.SMTP", smtp):
             result = await self.tools_by_name["confirm_email_send"](context, code=code_arg or code)
         return result, context, smtp
 
@@ -252,7 +252,7 @@ class EmailToolTests(unittest.IsolatedAsyncioTestCase):
         heard = f"Confirmar {code[:3]} {code[3:]}."
         context.session.history = FakeHistory([FakeMessage(role="user", text_content=heard)])
 
-        with patch("tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
             result = await self.tools_by_name["confirm_email_send"](context, code=f"{code[:3]} {code[3:]}")
 
         self.assertIn("Email enviado com sucesso", result)
@@ -265,7 +265,7 @@ class EmailToolTests(unittest.IsolatedAsyncioTestCase):
             [FakeMessage(role="user", text_content=f"Jarvis, confirma {spoken_digits(code)}.")]
         )
 
-        with patch("tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
             result = await self.tools_by_name["confirm_email_send"](context, code=code)
 
         self.assertIn("Email enviado com sucesso", result)
@@ -291,7 +291,7 @@ class EmailToolTests(unittest.IsolatedAsyncioTestCase):
         )
         smtp = MagicMock(wraps=FakeSMTP)
 
-        with patch("tools.smtplib.SMTP", smtp):
+        with patch("jarvis.tools.smtplib.SMTP", smtp):
             result = await self.tools_by_name["confirm_email_send"](context, code=code)
 
         smtp.assert_not_called()
@@ -338,7 +338,7 @@ class EmailToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_check_email_address_reads_back_allowed_address(self) -> None:
         tools = email_tools(JARVIS_ALLOWED_EMAILS="gabrielmzavarize@gmail.com")
 
-        with patch("tools.show_card", new_callable=AsyncMock) as show_card:
+        with patch("jarvis.tools.show_card", new_callable=AsyncMock) as show_card:
             result = await tools["check_email_address"](
                 FakeRunContext(), spoken_address="gabriel m zavarize arroba gmail ponto com"
             )
@@ -403,7 +403,7 @@ class EmailToolTests(unittest.IsolatedAsyncioTestCase):
         code = context.userdata[PENDING_EMAIL_KEY]["code"]
         context.session.history = FakeHistory([FakeMessage(role="user", text_content=f"confirmar {code}")])
 
-        with patch("tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
             result = await self.tools_by_name["confirm_email_send"](
                 context,
                 code=code,

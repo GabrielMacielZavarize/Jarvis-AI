@@ -15,11 +15,11 @@ from unittest.mock import AsyncMock, patch
 import requests
 from fastapi.testclient import TestClient
 
-import briefing
-import netcheck
-import quotes
-import tasks
-from server import create_app
+from jarvis.day import briefing
+from jarvis.day import netcheck
+from jarvis.day import quotes
+from jarvis.day import tasks
+from jarvis.server.server import create_app
 
 LOCAL = "http://127.0.0.1:8000"
 TODAY = dt.date(2026, 11, 12)  # uma quinta-feira
@@ -195,7 +195,7 @@ class TaskToolTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.card = AsyncMock()
         for name, mock in (("show_card", self.card), ("tool_status", AsyncMock())):
-            patcher = patch(f"tasks.{name}", mock)
+            patcher = patch(f"jarvis.day.tasks.{name}", mock)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.tools = {tool.__name__: tool for tool in tasks.build_task_tools()}
@@ -328,13 +328,13 @@ class QuoteToolTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.card = AsyncMock()
         for name, mock in (("show_card", self.card), ("tool_status", AsyncMock()), ("net_activity", AsyncMock())):
-            patcher = patch(f"quotes.{name}", mock)
+            patcher = patch(f"jarvis.day.quotes.{name}", mock)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.get_quotes, self.convert_value = quotes.build_quote_tools()
 
     async def test_quotes_and_conversions_by_voice(self) -> None:
-        with patch("quotes.requests.get", return_value=FakeResponse(QuoteTests.PAYLOAD)):
+        with patch("jarvis.day.quotes.requests.get", return_value=FakeResponse(QuoteTests.PAYLOAD)):
             spoken = await self.get_quotes(SimpleNamespace(), currencies="dólar")
             self.assertEqual(spoken, "Dólar: R$ 5,43, alta de 0,42% no dia.")
             self.assertEqual(self.card.await_args.args[1]["items"][0]["code"], "USD")
@@ -346,7 +346,7 @@ class QuoteToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.card.await_count, cards)  # conta de unidade não abre painel
 
     async def test_network_failure_is_said(self) -> None:
-        with patch("quotes.requests.get", side_effect=requests.ConnectionError("fora")):
+        with patch("jarvis.day.quotes.requests.get", side_effect=requests.ConnectionError("fora")):
             self.assertIn("falha de rede", await self.get_quotes(SimpleNamespace()))
             self.assertIn("falha de rede", await self.convert_value(SimpleNamespace(), amount=1, from_unit="dólar", to_unit="real"))
 
@@ -414,7 +414,7 @@ class NetCheckTests(unittest.TestCase):
 
     def run_once(self, **over: Any) -> dict[str, Any]:
         defaults = {"latency": lambda: 18.0, "now": lambda: NOW, "clock": lambda: 1000.0}
-        with patch("netcheck.measure_download", return_value=250.0), patch("netcheck.measure_upload", return_value=40.0):
+        with patch("jarvis.day.netcheck.measure_download", return_value=250.0), patch("jarvis.day.netcheck.measure_upload", return_value=40.0):
             return netcheck.run_test(**{**defaults, **over})
 
     def test_run_saves_the_history(self) -> None:
@@ -425,7 +425,7 @@ class NetCheckTests(unittest.TestCase):
         self.assertEqual(netcheck.spoken(data), "Download de 250 megabits por segundo, upload de 40, latência de 18 milissegundos. Boa: sobra para vídeo, chamadas e downloads.")
 
     def test_no_internet_skips_the_heavy_parts(self) -> None:
-        with patch("netcheck.measure_download") as download, patch("netcheck.measure_upload") as upload:
+        with patch("jarvis.day.netcheck.measure_download") as download, patch("jarvis.day.netcheck.measure_upload") as upload:
             data = netcheck.run_test(latency=lambda: None, now=lambda: NOW, clock=lambda: 1000.0)
         download.assert_not_called()
         upload.assert_not_called()
@@ -527,7 +527,7 @@ class DayToolTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.card = AsyncMock()
         for name, mock in (("show_card", self.card), ("tool_status", AsyncMock())):
-            patcher = patch(f"briefing.{name}", mock)
+            patcher = patch(f"jarvis.day.briefing.{name}", mock)
             patcher.start()
             self.addCleanup(patcher.stop)
         # O foco fala com o servidor do HUD por HTTP (focus_request): aqui, uma resposta combinada.
@@ -538,17 +538,17 @@ class DayToolTests(unittest.IsolatedAsyncioTestCase):
             self.focus_calls.append(payload)
             return self.focus_reply
 
-        patcher = patch("briefing.focus_request", fake_focus_request)
+        patcher = patch("jarvis.day.briefing.focus_request", fake_focus_request)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.daily_briefing, self.focus_session = briefing.build_day_tools("http://127.0.0.1:8000")
 
     async def test_briefing_projects_and_speaks(self) -> None:
         data = {"greeting": "Boa tarde", "weather": None, "next_event": None, "tasks": {"open": 0, "overdue": 0, "due_today": 0, "items": []}, "reminders": [], "quotes": [], "headlines": []}
-        with patch("briefing.fetch_briefing", return_value=data):
+        with patch("jarvis.day.briefing.fetch_briefing", return_value=data):
             self.assertEqual(await self.daily_briefing(SimpleNamespace()), "Boa tarde. Nenhuma tarefa aberta.")
         self.assertEqual(self.card.await_args.args, ("briefing", data))
-        with patch("briefing.fetch_briefing", return_value=None):
+        with patch("jarvis.day.briefing.fetch_briefing", return_value=None):
             self.assertIn("não respondeu", await self.daily_briefing(SimpleNamespace()))
 
     async def test_focus_is_asked_to_the_server_within_limits(self) -> None:
@@ -627,7 +627,7 @@ class RouteTests(unittest.TestCase):
         for tool in ("add_task", "daily_briefing", "focus_session", "get_quotes", "network_speed"):
             self.assertIn(tool, status["tools"])
         tasks.add_item("Para o briefing")
-        with patch("briefing.quotes_module.quotes", return_value=[{"code": "USD", "name": "Dólar", "value": 5.4, "change_pct": 0.1}]), patch("briefing.fetch_headlines", return_value=[]), patch.dict("server._AMBIENT_CACHE", clear=True):
+        with patch("jarvis.day.briefing.quotes_module.quotes", return_value=[{"code": "USD", "name": "Dólar", "value": 5.4, "change_pct": 0.1}]), patch("jarvis.day.briefing.fetch_headlines", return_value=[]), patch.dict("jarvis.server.server._AMBIENT_CACHE", clear=True):
             data = client.get("/api/briefing").json()
         self.assertEqual(data["tasks"]["open"], 1)
         self.assertEqual(data["quotes"][0]["code"], "USD")
@@ -636,7 +636,7 @@ class RouteTests(unittest.TestCase):
 
     def test_network_test_runs_once_and_then_asks_to_wait(self) -> None:
         client = self.client()
-        with patch("netcheck.measure_latency", return_value=15.0), patch("netcheck.measure_download", return_value=120.0), patch("netcheck.measure_upload", return_value=30.0):
+        with patch("jarvis.day.netcheck.measure_latency", return_value=15.0), patch("jarvis.day.netcheck.measure_download", return_value=120.0), patch("jarvis.day.netcheck.measure_upload", return_value=30.0):
             first = client.post("/api/network/test")
             self.assertEqual(first.json()["last"]["down_mbps"], 120.0)
             again = client.post("/api/network/test")
@@ -651,7 +651,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(client.get("/api/tasks").json()["enabled"], False)
         self.assertEqual(client.post("/api/tasks", json={"text": "x"}).status_code, 403)
         self.assertEqual(client.post("/api/network/test").status_code, 403)
-        with patch("briefing.quotes_module.quotes") as quotes_call, patch.dict("server._AMBIENT_CACHE", clear=True):
+        with patch("jarvis.day.briefing.quotes_module.quotes") as quotes_call, patch.dict("jarvis.server.server._AMBIENT_CACHE", clear=True):
             data = client.get("/api/briefing").json()
         quotes_call.assert_not_called()
         self.assertIsNone(data["tasks"])
@@ -664,7 +664,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(client.get("/api/tasks", headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
 
     def test_news_topic_setting(self) -> None:
-        from settings import load_settings
+        from jarvis.core.settings import load_settings
 
         self.assertEqual(load_settings({"GOOGLE_API_KEY": "k"}).briefing_news, "principais notícias do Brasil hoje")
         self.assertEqual(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_BRIEFING_NEWS": "  Fórmula   1 "}).briefing_news, "Fórmula 1")

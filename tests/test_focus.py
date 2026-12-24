@@ -19,14 +19,14 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-import focus
-import tray
-from focus import AWAY_GRACE_S, FocusSession, clean_config, spoken_left
-import proactive
-import store
-from proactive import Notice, ProactiveEngine, ReminderMonitor, add_reminder, load_state
-from server import create_app
-from tray import TrayController, TrayToasts
+from jarvis.day import focus
+from jarvis.server import tray
+from jarvis.day.focus import AWAY_GRACE_S, FocusSession, clean_config, spoken_left
+from jarvis.alerts import proactive
+from jarvis.core import store
+from jarvis.alerts.proactive import Notice, ProactiveEngine, ReminderMonitor, add_reminder, load_state
+from jarvis.server.server import create_app
+from jarvis.server.tray import TrayController, TrayToasts
 
 
 def stored_focus(path: Path) -> dict | None:
@@ -386,7 +386,7 @@ class EngineHoldTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patcher = patch("proactive.REMINDERS_FILE", Path(folder.name) / "lembretes.json")
+        patcher = patch("jarvis.alerts.proactive.REMINDERS_FILE", Path(folder.name) / "lembretes.json")
         patcher.start()
         self.addCleanup(patcher.stop)
         self.focusing = False
@@ -488,7 +488,7 @@ class HeldQueueRestartTests(unittest.IsolatedAsyncioTestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "lembretes.json"
-        patcher = patch("proactive.REMINDERS_FILE", self.path)
+        patcher = patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.focusing = True
@@ -639,7 +639,7 @@ class HeldQueueRestartTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_if_the_queue_cannot_be_saved_the_notice_is_not_lost(self) -> None:
         engine, hub, _ = self.boot()
-        with patch("proactive.hold_notice", side_effect=OSError("disco cheio")):
+        with patch("jarvis.alerts.proactive.hold_notice", side_effect=OSError("disco cheio")):
             routed = engine.dispatch([Notice("downloads", "normal", "Download", "x", id="d1")])
         self.assertEqual([way for _, way in routed], ["speak"])  # sai agora, em vez de sumir
         self.assertEqual(engine.held, [])

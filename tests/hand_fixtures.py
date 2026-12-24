@@ -14,7 +14,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from gesture_engine import PALM_POINTS, Hand, hand_row
+from jarvis.gestures.gesture_engine import PALM_POINTS, Hand, hand_row
 
 FINGER_BASES = {"index": (-0.33, 0.93), "middle": (0.0, 1.0), "ring": (0.30, 0.95), "pinky": (0.55, 0.85)}
 FINGER_DIRECTIONS = {"index": (-0.12, 1.0), "middle": (0.0, 1.0), "ring": (0.1, 1.0), "pinky": (0.22, 1.0)}

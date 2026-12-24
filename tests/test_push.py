@@ -14,10 +14,10 @@ from unittest.mock import AsyncMock, patch
 import requests
 from fastapi.testclient import TestClient
 
-import proactive
-import push
-from proactive import Notice, ProactiveEngine
-from push import (
+from jarvis.alerts import proactive
+from jarvis.alerts import push
+from jarvis.alerts.proactive import Notice, ProactiveEngine
+from jarvis.alerts.push import (
     GENERIC_BODY,
     MIN_GAP_S,
     AwayProbe,
@@ -32,9 +32,9 @@ from push import (
     user_away,
     wants_phone,
 )
-from server import PUSH_TOOL_NAMES, create_app
-from settings import SettingsError, load_settings
-from tools import build_tools
+from jarvis.server.server import PUSH_TOOL_NAMES, create_app
+from jarvis.core.settings import SettingsError, load_settings
+from jarvis.tools import build_tools
 
 from test_tools import FakeRunContext
 
@@ -387,7 +387,7 @@ class DoctorTests(unittest.TestCase):
         import contextlib
         import io
 
-        import doctor
+        from jarvis.core import doctor
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -408,11 +408,11 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("phone_alerts", names)
         tools = {tool.__name__: tool for tool in build_tools(load_settings(BASE_ENV))}
         self.assertEqual([name for name in tools if name in PUSH_TOOL_NAMES], PUSH_TOOL_NAMES)
-        with patch("push.tool_status", AsyncMock()), patch("push.push_request", return_value={"ok": True, "message": "Teste enviado pelo ntfy."}) as request:
+        with patch("jarvis.alerts.push.tool_status", AsyncMock()), patch("jarvis.alerts.push.push_request", return_value={"ok": True, "message": "Teste enviado pelo ntfy."}) as request:
             reply = await tools["phone_alerts"](FakeRunContext(), "test")
         self.assertEqual(reply, "Teste enviado pelo ntfy.")
         self.assertEqual(request.call_args.args[1], "test")
-        with patch("push.tool_status", AsyncMock()), patch("push.push_request", return_value=None):
+        with patch("jarvis.alerts.push.tool_status", AsyncMock()), patch("jarvis.alerts.push.push_request", return_value=None):
             self.assertIn("não respondeu", await tools["phone_alerts"](FakeRunContext(), "status"))
 
     def test_push_request_posts_the_action(self) -> None:

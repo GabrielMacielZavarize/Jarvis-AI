@@ -12,9 +12,9 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-import calendar_tools
-import presence
-import secure_file
+from jarvis.alerts import calendar_tools
+from jarvis.vision import presence
+from jarvis.core import secure_file
 
 
 class FakeDpapi:
@@ -50,20 +50,20 @@ class FakeVault:
 @pytest.fixture()
 def dpapi():
     fake = FakeDpapi()
-    with patch("secure_file._win32crypt", return_value=fake), patch("secure_file._keyring", return_value=None):
+    with patch("jarvis.core.secure_file._win32crypt", return_value=fake), patch("jarvis.core.secure_file._keyring", return_value=None):
         yield fake
 
 
 @pytest.fixture()
 def vault():
     fake = FakeVault()
-    with patch("secure_file._win32crypt", return_value=None), patch("secure_file._keyring", return_value=fake):
+    with patch("jarvis.core.secure_file._win32crypt", return_value=None), patch("jarvis.core.secure_file._keyring", return_value=fake):
         yield fake
 
 
 @pytest.fixture()
 def plain():
-    with patch("secure_file._win32crypt", return_value=None), patch("secure_file._keyring", return_value=None):
+    with patch("jarvis.core.secure_file._win32crypt", return_value=None), patch("jarvis.core.secure_file._keyring", return_value=None):
         yield
 
 
@@ -104,7 +104,7 @@ def test_a_dpapi_file_from_another_account_or_system_does_not_open(dpapi, tmp_pa
     with pytest.raises(secure_file.SecretError, match="conta do Windows"):
         secure_file.read_json(path)
     secure_file.write_json(path, TOKEN)
-    with patch("secure_file._win32crypt", return_value=None), pytest.raises(secure_file.SecretError, match="DPAPI"):
+    with patch("jarvis.core.secure_file._win32crypt", return_value=None), pytest.raises(secure_file.SecretError, match="DPAPI"):
         secure_file.read_json(path)
 
 

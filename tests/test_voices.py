@@ -8,9 +8,9 @@ from types import SimpleNamespace
 from typing import get_args
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import voices
-from settings import load_settings
-from voices import (
+from jarvis.voice import voices
+from jarvis.core.settings import load_settings
+from jarvis.voice.voices import (
     DEFAULT_VOICE,
     GEMINI_VOICES,
     RECOMMENDED_VOICES,
@@ -56,12 +56,12 @@ class VoiceSettingsTests(unittest.TestCase):
         self.assertTrue(set(RECOMMENDED_VOICES) <= set(GEMINI_VOICES))
 
     def test_backend_uses_the_effective_voice(self) -> None:
-        from backends import build_backend_components
+        from jarvis.core.backends import build_backend_components
 
         settings = load_settings({"GOOGLE_API_KEY": "k", "JARVIS_VOICE": "Iapetus"})
         with (
-            patch("backends.effective_voice", return_value="Orus") as chosen,
-            patch("backends.load_persona", return_value=SimpleNamespace(id="jarvis")),
+            patch("jarvis.core.backends.effective_voice", return_value="Orus") as chosen,
+            patch("jarvis.core.backends.load_persona", return_value=SimpleNamespace(id="jarvis")),
         ):
             components = build_backend_components(settings)
         chosen.assert_called_once_with("Iapetus", persona="jarvis")
@@ -70,7 +70,7 @@ class VoiceSettingsTests(unittest.TestCase):
 
 class PersonaPromptTests(unittest.TestCase):
     def test_prompt_has_the_butler_tone_and_the_voice_tool(self) -> None:
-        from prompts import AGENT_INSTRUCTION
+        from jarvis.core.prompts import AGENT_INSTRUCTION
 
         self.assertIn("mordomo britânico", AGENT_INSTRUCTION)
         self.assertIn('trate o usuário\n  por "senhor"', AGENT_INSTRUCTION)
@@ -157,8 +157,8 @@ class ChangeVoiceToolTests(unittest.IsolatedAsyncioTestCase):
         self.path = Path(folder.name) / "voz.json"
         for patcher in (
             patch.object(voices, "VOICE_FILE", self.path),
-            patch("voices.tool_status", new=AsyncMock()),
-            patch("voices.show_card", new=AsyncMock(return_value=True)),
+            patch("jarvis.voice.voices.tool_status", new=AsyncMock()),
+            patch("jarvis.voice.voices.show_card", new=AsyncMock(return_value=True)),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -188,7 +188,7 @@ class ChangeVoiceToolTests(unittest.IsolatedAsyncioTestCase):
         context.session.llm = model
         callbacks = []
         context.speech_handle = SimpleNamespace(add_done_callback=callbacks.append)
-        with patch("tools._tool_reply_is_new_speech", return_value=False):
+        with patch("jarvis.tools._tool_reply_is_new_speech", return_value=False):
             result = await self.tool()(context, action="set", voice="Iapetus")
         self.assertIn("A troca acontece assim que você terminar", result)
         model.update_options.assert_not_called()  # ainda falando a confirmação

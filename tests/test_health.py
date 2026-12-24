@@ -10,10 +10,10 @@ from unittest.mock import patch
 import numpy as np
 from fastapi.testclient import TestClient
 
-import health
-from health import DAY_S, Event, HealthStore, report, summarize
-from server import create_app
-from wake_word import NearMisses, ServerLink, WakeDetector, run
+from jarvis.core import health
+from jarvis.core.health import DAY_S, Event, HealthStore, report, summarize
+from jarvis.server.server import create_app
+from jarvis.voice.wake_word import NearMisses, ServerLink, WakeDetector, run
 
 LOCAL = "http://127.0.0.1:8000"
 # O conftest troca health._post por um no-op em cada teste; esta é a versão real.
@@ -311,7 +311,7 @@ class NearMissTests(unittest.TestCase):
         self.now += seconds
 
     def test_detector_loop_reports_near_misses(self) -> None:
-        from wake_word import DetectorState
+        from jarvis.voice.wake_word import DetectorState
 
         class Stream:
             description = "teste"
@@ -370,7 +370,7 @@ class NearMissTests(unittest.TestCase):
 
 class SourcesTests(unittest.IsolatedAsyncioTestCase):
     async def test_tool_errors_and_latency_are_reported(self) -> None:
-        import hud
+        from jarvis.core import hud
 
         with patch.object(hud, "report_health") as reported, patch.object(hud, "publish_hud_event", return_value=True):
             await hud.tool_status("get_weather", "running")
@@ -379,7 +379,7 @@ class SourcesTests(unittest.IsolatedAsyncioTestCase):
         reported.assert_called_once_with("tool_error", "get_weather", detail="timeout")
 
     def test_response_time_is_reported(self) -> None:
-        import hud
+        from jarvis.core import hud
 
         handlers: dict[str, object] = {}
 
@@ -405,8 +405,8 @@ class SourcesTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(seconds, 1.0)
 
     def test_memory_search_note(self) -> None:
-        import memory
-        from memory import Hit
+        from jarvis.memory import memory
+        from jarvis.memory.memory import Hit
 
         with patch.object(memory, "report_health") as reported:
             memory._report_search([])

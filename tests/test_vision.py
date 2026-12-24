@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import requests
 from PIL import Image
 
-import vision
-from jarvis import _local_url
-from settings import DEFAULT_HUD_URL, load_settings
+from jarvis.vision import vision
+from jarvis.launcher import _local_url
+from jarvis.core.settings import DEFAULT_HUD_URL, load_settings
 
 from test_tools import FakeRunContext
 
@@ -64,8 +64,8 @@ class LookAtCameraTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_sends_snapshot_to_model_and_hud(self) -> None:
         context, push_video = realtime_context()
-        with patch("vision.requests.request", return_value=fake_response(content=jpeg_bytes())) as request, patch(
-            "vision.send_screenshot", new=AsyncMock(return_value=True)
+        with patch("jarvis.vision.vision.requests.request", return_value=fake_response(content=jpeg_bytes())) as request, patch(
+            "jarvis.vision.vision.send_screenshot", new=AsyncMock(return_value=True)
         ) as send:
             result = await vision.look_at_camera(context, "que livro é esse?")
 
@@ -82,7 +82,7 @@ class LookAtCameraTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_clear_error_when_hud_server_is_down(self) -> None:
         context, push_video = realtime_context()
-        with patch("vision.requests.request", side_effect=requests.ConnectionError()):
+        with patch("jarvis.vision.vision.requests.request", side_effect=requests.ConnectionError()):
             result = await vision.look_at_camera(context)
 
         self.assertIn("Não consegui olhar pela câmera", result)
@@ -93,13 +93,13 @@ class LookAtCameraTests(unittest.IsolatedAsyncioTestCase):
     async def test_reports_why_the_camera_failed(self) -> None:
         context, _ = realtime_context()
         busy = fake_response(503, json={"detail": "Não consegui abrir a webcam 'ASUS FHD webcam'."})
-        with patch("vision.requests.request", return_value=busy):
+        with patch("jarvis.vision.vision.requests.request", return_value=busy):
             result = await vision.look_at_camera(context)
         self.assertEqual(result, "Não consegui olhar pela câmera: Não consegui abrir a webcam 'ASUS FHD webcam'.")
 
     async def test_model_without_images_is_honest(self) -> None:
-        with patch("vision.requests.request", return_value=fake_response(content=jpeg_bytes())), patch(
-            "vision.send_screenshot", new=AsyncMock(return_value=True)
+        with patch("jarvis.vision.vision.requests.request", return_value=fake_response(content=jpeg_bytes())), patch(
+            "jarvis.vision.vision.send_screenshot", new=AsyncMock(return_value=True)
         ):
             result = await vision.look_at_camera(FakeRunContext())
         self.assertIn("não recebe imagens", result)
@@ -108,57 +108,57 @@ class LookAtCameraTests(unittest.IsolatedAsyncioTestCase):
 class CameraViewTests(unittest.IsolatedAsyncioTestCase):
     async def test_show_opens_panel_and_confirms_feed(self) -> None:
         states = [{"enabled": True, "active": False}, {"enabled": True, "active": True, "streaming": True}]
-        with patch("vision.camera_state", side_effect=states), patch(
-            "vision.show_card", new=AsyncMock(return_value=True)
+        with patch("jarvis.vision.vision.camera_state", side_effect=states), patch(
+            "jarvis.vision.vision.show_card", new=AsyncMock(return_value=True)
         ) as show:
             result = await vision.camera_view(FakeRunContext(), "show")
         show.assert_awaited_once_with("camera", {})
         self.assertIn("Câmera ligada", result)
 
     async def test_show_when_camera_is_disabled(self) -> None:
-        with patch("vision.camera_state", return_value={"enabled": False}), patch("vision.show_card", new=AsyncMock()) as show:
+        with patch("jarvis.vision.vision.camera_state", return_value={"enabled": False}), patch("jarvis.vision.vision.show_card", new=AsyncMock()) as show:
             result = await vision.camera_view(FakeRunContext(), "show")
         show.assert_not_awaited()
         self.assertIn("JARVIS_ENABLE_CAMERA=false", result)
 
     async def test_show_without_hud(self) -> None:
-        with patch("vision.camera_state", return_value={"enabled": True}), patch(
-            "vision.show_card", new=AsyncMock(return_value=False)
+        with patch("jarvis.vision.vision.camera_state", return_value={"enabled": True}), patch(
+            "jarvis.vision.vision.show_card", new=AsyncMock(return_value=False)
         ):
             result = await vision.camera_view(FakeRunContext(), "show")
         self.assertIn("NADA foi aberto", result)
 
     async def test_show_reports_camera_error(self) -> None:
         states = [{"enabled": True}, {"enabled": True, "active": False, "error": "A webcam está em uso."}]
-        with patch("vision.camera_state", side_effect=states), patch("vision.show_card", new=AsyncMock(return_value=True)):
+        with patch("jarvis.vision.vision.camera_state", side_effect=states), patch("jarvis.vision.vision.show_card", new=AsyncMock(return_value=True)):
             result = await vision.camera_view(FakeRunContext(), "show")
         self.assertIn("não ligou: A webcam está em uso.", result)
 
     async def test_hide_closes_panel(self) -> None:
         hud = AsyncMock(return_value={"changed": [{"kind": "camera"}], "open": []})
-        with patch("vision.hud_request", new=hud), patch(
-            "vision.camera_state", return_value={"active": True, "users": 0}
-        ), patch("vision.POLL_SECONDS", 0):
+        with patch("jarvis.vision.vision.hud_request", new=hud), patch(
+            "jarvis.vision.vision.camera_state", return_value={"active": True, "users": 0}
+        ), patch("jarvis.vision.vision.POLL_SECONDS", 0):
             result = await vision.camera_view(FakeRunContext(), "hide")
         hud.assert_awaited_once_with("close", {"targets": ["camera"], "kinds": ["camera"]})
         self.assertIn("desliga sozinha", result)
 
     async def test_hide_warns_when_something_else_uses_the_camera(self) -> None:
-        with patch("vision.hud_request", new=AsyncMock(return_value={"changed": [{}]})), patch(
-            "vision.camera_state", return_value={"active": True, "users": 1}
-        ), patch("vision.POLL_SECONDS", 0):
+        with patch("jarvis.vision.vision.hud_request", new=AsyncMock(return_value={"changed": [{}]})), patch(
+            "jarvis.vision.vision.camera_state", return_value={"active": True, "users": 1}
+        ), patch("jarvis.vision.vision.POLL_SECONDS", 0):
             result = await vision.camera_view(FakeRunContext(), "hide")
         self.assertIn("continua ligada", result)
 
     async def test_hide_when_panel_is_not_open(self) -> None:
-        with patch("vision.hud_request", new=AsyncMock(return_value={"changed": [], "open": []})):
+        with patch("jarvis.vision.vision.hud_request", new=AsyncMock(return_value={"changed": [], "open": []})):
             result = await vision.camera_view(FakeRunContext(), "hide")
         self.assertIn("não estava aberto", result)
 
     async def test_off_turns_camera_off_and_closes_panel(self) -> None:
         hud = AsyncMock(return_value=None)
-        with patch("vision.requests.request", return_value=fake_response(json={"active": False})) as request, patch(
-            "vision.hud_request", new=hud
+        with patch("jarvis.vision.vision.requests.request", return_value=fake_response(json={"active": False})) as request, patch(
+            "jarvis.vision.vision.hud_request", new=hud
         ):
             result = await vision.camera_view(FakeRunContext(), "off")
         self.assertEqual(request.call_args.args[0], "POST")
@@ -167,6 +167,6 @@ class CameraViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Câmera desligada", result)
 
     async def test_off_when_server_is_down(self) -> None:
-        with patch("vision.requests.request", side_effect=requests.ConnectionError()):
+        with patch("jarvis.vision.vision.requests.request", side_effect=requests.ConnectionError()):
             result = await vision.camera_view(FakeRunContext(), "off")
         self.assertIn("NADA mudou na câmera", result)

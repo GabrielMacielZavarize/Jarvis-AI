@@ -17,10 +17,10 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-import proactive
-import store
-import tasks
-from proactive import (
+from jarvis.alerts import proactive
+from jarvis.core import store
+from jarvis.day import tasks
+from jarvis.alerts.proactive import (
     Battery,
     BatteryMonitor,
     CertsMonitor,
@@ -53,10 +53,10 @@ from proactive import (
     route,
     set_reminder,
 )
-from server import PROACTIVE_TOOL_NAMES, create_app
-from settings import SettingsError, load_settings, parse_clock_range
-from tools import build_tools
-from wake_hub import WakeHub
+from jarvis.server.server import PROACTIVE_TOOL_NAMES, create_app
+from jarvis.core.settings import SettingsError, load_settings, parse_clock_range
+from jarvis.tools import build_tools
+from jarvis.voice.wake_hub import WakeHub
 
 from test_tools import FakeRunContext
 
@@ -134,7 +134,7 @@ class FileTestCase(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.path = self.folder / "lembretes.json"
-        patcher = patch("proactive.REMINDERS_FILE", self.path)
+        patcher = patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -263,7 +263,7 @@ class ReminderFileTests(FileTestCase):
         for text, due in (("Café", at(19, 13)), ("  ", at(20, 10)), ("Renovar", at(1, 10, year=2028))):
             with self.subTest(text=text), self.assertRaises(ReminderRefused):
                 add_reminder(text, due, now=MONDAY)
-        with patch("proactive.MAX_REMINDERS", 1):
+        with patch("jarvis.alerts.proactive.MAX_REMINDERS", 1):
             add_reminder("Um", at(20, 10), now=MONDAY)
             with self.assertRaises(ReminderRefused):
                 add_reminder("Dois", at(20, 11), now=MONDAY)
@@ -692,7 +692,7 @@ class CertsMonitorTests(FileTestCase):
         )
 
     def test_a_site_that_does_not_answer_is_tried_twice_before_the_warning(self) -> None:
-        import osint
+        from jarvis.osint import osint
 
         attempts = {"n": 0}
 
@@ -770,7 +770,7 @@ class CertsMonitorTests(FileTestCase):
         self.assertNotIn("<os arquivos>", text)
 
     def test_it_goes_through_the_public_ip_guard_of_the_eye_of_god(self) -> None:
-        import osint
+        from jarvis.osint import osint
 
         real_resolve = osint.resolve_public
         resolved: list[str] = []
@@ -824,7 +824,7 @@ class CertsEngineTests(FileTestCase):
         self.assertEqual(self.hub.triggers, [])
 
     async def test_voice_can_mute_and_unmute_certificates(self) -> None:
-        with patch("proactive.tool_status", AsyncMock()), patch("proactive.REMINDERS_FILE", self.path):
+        with patch("jarvis.alerts.proactive.tool_status", AsyncMock()), patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path):
             muted = await configure_alerts(FakeRunContext(), "mute", "certificados")
             self.assertIn("certificados", muted)
             self.assertIn("certs", proactive.load_state(self.path)["muted"])
@@ -1112,12 +1112,12 @@ class AnnouncementTests(unittest.IsolatedAsyncioTestCase):
 class ToolTests(FileTestCase):
     def setUp(self) -> None:
         super().setUp()
-        for target, value in (("proactive._local_now", lambda: MONDAY), ("proactive._settings_quiet_hours", lambda: (1380, 420))):
+        for target, value in (("jarvis.alerts.proactive._local_now", lambda: MONDAY), ("jarvis.alerts.proactive._settings_quiet_hours", lambda: (1380, 420))):
             patcher = patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.show_card = self.patch_async("proactive.show_card")
-        self.patch_async("proactive.tool_status")
+        self.show_card = self.patch_async("jarvis.alerts.proactive.show_card")
+        self.patch_async("jarvis.alerts.proactive.tool_status")
         self.context = FakeRunContext()
 
     def patch_async(self, target: str) -> AsyncMock:

@@ -8,8 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import personas
-from personas import (
+from jarvis.core import personas
+from jarvis.core.personas import (
     DEFAULT_PERSONA,
     PERSONAS,
     apply_persona,
@@ -22,7 +22,7 @@ from personas import (
     wait_quiet,
     watch_persona,
 )
-from prompts import AGENT_INSTRUCTION, build_agent_instructions, build_initial_reply_instruction, greeting_for
+from jarvis.core.prompts import AGENT_INSTRUCTION, build_agent_instructions, build_initial_reply_instruction, greeting_for
 
 
 class PersonaFileTests(unittest.TestCase):
@@ -47,7 +47,7 @@ class PersonaFileTests(unittest.TestCase):
             save_persona("ultron", self.path)
 
     def test_every_hud_theme_is_a_persona(self) -> None:
-        from tools import HUD_THEME_NAMES
+        from jarvis.tools import HUD_THEME_NAMES
 
         self.assertEqual(set(PERSONAS), set(HUD_THEME_NAMES))
 
@@ -130,7 +130,7 @@ class QuietTests(unittest.IsolatedAsyncioTestCase):
             session.advance()
             await sleep(0)
 
-        with patch("personas.asyncio.sleep", tick):
+        with patch("jarvis.core.personas.asyncio.sleep", tick):
             await wait_quiet(session, settle=0.6, limit=10, step=0.2)
         # 3 busy steps, then 3 quiet ones to settle.
         self.assertEqual(steps, 6)
@@ -139,7 +139,7 @@ class QuietTests(unittest.IsolatedAsyncioTestCase):
     async def test_gives_up_after_the_limit(self) -> None:
         session = FakeSession()
         session.user_state = "speaking"
-        with patch("personas.asyncio.sleep", AsyncMock()):
+        with patch("jarvis.core.personas.asyncio.sleep", AsyncMock()):
             await wait_quiet(session, settle=1, limit=1, step=0.25)
 
 
@@ -155,7 +155,7 @@ class ApplyPersonaTests(unittest.IsolatedAsyncioTestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.voice_file = Path(folder.name) / "voz.json"
-        patcher = patch("voices.VOICE_FILE", self.voice_file)
+        patcher = patch("jarvis.voice.voices.VOICE_FILE", self.voice_file)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(personas.set_active, "jarvis")
@@ -167,7 +167,7 @@ class ApplyPersonaTests(unittest.IsolatedAsyncioTestCase):
             instructions=build_agent_instructions(persona=PERSONAS["jarvis"]), update_instructions=AsyncMock(), llm=llm
         )
         session.current_agent = agent
-        with patch("personas.wait_quiet", AsyncMock()), patch("personas.asyncio.sleep", AsyncMock()):
+        with patch("jarvis.core.personas.wait_quiet", AsyncMock()), patch("jarvis.core.personas.asyncio.sleep", AsyncMock()):
             await apply_persona(session, agent, PERSONAS["jarvis"], PERSONAS["friday"])
 
         new_instructions = agent.update_instructions.await_args.args[0]
@@ -182,7 +182,7 @@ class ApplyPersonaTests(unittest.IsolatedAsyncioTestCase):
         path = Path(folder.name) / "persona.json"
         session = FakeSession()
         agent = SimpleNamespace()
-        with patch("personas.apply_persona", AsyncMock()) as applied:
+        with patch("jarvis.core.personas.apply_persona", AsyncMock()) as applied:
             task = watch_persona(session, lambda: agent, path=path, poll=0.01)
             await asyncio.sleep(0.03)
             save_persona("mark3", path)
@@ -199,12 +199,12 @@ class PersonaServerTests(unittest.TestCase):
     def setUp(self) -> None:
         from fastapi.testclient import TestClient
 
-        from server import create_app
+        from jarvis.server.server import create_app
 
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "persona.json"
-        patcher = patch("personas.PERSONA_FILE", self.path)
+        patcher = patch("jarvis.core.personas.PERSONA_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.client = TestClient(create_app(reload_env=False), base_url="http://127.0.0.1")

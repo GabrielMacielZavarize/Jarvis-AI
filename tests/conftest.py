@@ -15,25 +15,25 @@ import tempfile
 _SESSION_DATA = tempfile.mkdtemp(prefix="jarvis-dados-testes-")
 os.environ["JARVIS_DATA_DIR"] = _SESSION_DATA
 
-import data_dir  # noqa: E402
+from jarvis.core import data_dir  # noqa: E402
 
 data_dir.LEGACY_DIR = None
 
 import pytest  # noqa: E402
 
-import background_jobs  # noqa: E402
-import diary  # noqa: E402
-import focus  # noqa: E402
-import health  # noqa: E402
-import memory  # noqa: E402
-import netcheck  # noqa: E402
-import netwatch  # noqa: E402
-import personas  # noqa: E402
-import proactive  # noqa: E402
-import push  # noqa: E402
-import quotes  # noqa: E402
-import tasks  # noqa: E402
-import weekly  # noqa: E402
+from jarvis.alerts import background_jobs  # noqa: E402
+from jarvis.memory import diary  # noqa: E402
+from jarvis.day import focus  # noqa: E402
+from jarvis.core import health  # noqa: E402
+from jarvis.memory import memory  # noqa: E402
+from jarvis.day import netcheck  # noqa: E402
+from jarvis.osint import netwatch  # noqa: E402
+from jarvis.core import personas  # noqa: E402
+from jarvis.alerts import proactive  # noqa: E402
+from jarvis.alerts import push  # noqa: E402
+from jarvis.day import quotes  # noqa: E402
+from jarvis.day import tasks  # noqa: E402
+from jarvis.day import weekly  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

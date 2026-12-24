@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from context_triggers import (
+from jarvis.alerts.context_triggers import (
     GLOBAL_GAP_S,
     PROBE_INTERVALS,
     ContextWatcher,
@@ -18,7 +18,7 @@ from context_triggers import (
     set_routine_trigger,
     valid_triggers,
 )
-from routines import (
+from jarvis.alerts.routines import (
     RoutineError,
     RoutineScheduler,
     claim_scheduled,
@@ -30,10 +30,10 @@ from routines import (
     save_routines,
     summary_for_prompt,
 )
-from settings import SettingsError, load_settings
+from jarvis.core.settings import SettingsError, load_settings
 from test_routines import MONDAY, FakeAgentSession, FakeMonotonic, StoreCase, user
 from test_tools import FakeRunContext
-from wake_hub import WakeHub
+from jarvis.voice.wake_hub import WakeHub
 
 
 class FakeProbes:
@@ -360,7 +360,7 @@ class ServerContextTests(unittest.TestCase):
         self.clock = FakeMonotonic()
         self.watcher = ContextWatcher(load=lambda: self.routines, probes=self.probes, presence=lambda: "off", clock=self.clock)
         self.scheduler = RoutineScheduler(load=lambda: self.routines, now=lambda: MONDAY)
-        from server import create_app
+        from jarvis.server.server import create_app
 
         self.app = create_app(reload_env=False, routine_scheduler=self.scheduler, context_watcher=self.watcher, open_browser=MagicMock())
         self.client = TestClient(self.app, base_url="http://127.0.0.1")

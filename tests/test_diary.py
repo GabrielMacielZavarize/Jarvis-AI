@@ -11,10 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import diary
-import memory
-import store
-from diary import (
+from jarvis.memory import diary
+from jarvis.memory import memory
+from jarvis.core import store
+from jarvis.memory.diary import (
     DIARY_RPC_METHOD,
     SKIP_KEY,
     add_entry,
@@ -31,9 +31,9 @@ from diary import (
     worth_recording,
     write_on_shutdown,
 )
-from memory import EmbeddingConfig
-from settings import load_settings
-from tools import build_tools
+from jarvis.memory.memory import EmbeddingConfig
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
 
 from test_memory import FakeEmbedder
 from test_tools import FakeMessage, FakeRunContext
@@ -84,23 +84,23 @@ class DiaryTestCase(unittest.IsolatedAsyncioTestCase):
         self.path = Path(folder.name) / "diario.json"
         self.model = MagicMock(return_value=json.dumps(SUMMARY))
         for target, value in (
-            ("diary.DIARY_FILE", self.path),
-            ("memory.INTENT_WAIT_SECONDS", 0),
-            ("diary.CONFIG", diary.DiaryConfig(api_key="test-key", model="modelo-falso")),
-            ("diary.ask_model", self.model),
-            ("diary._now", lambda: NOW),
+            ("jarvis.memory.diary.DIARY_FILE", self.path),
+            ("jarvis.memory.memory.INTENT_WAIT_SECONDS", 0),
+            ("jarvis.memory.diary.CONFIG", diary.DiaryConfig(api_key="test-key", model="modelo-falso")),
+            ("jarvis.memory.diary.ask_model", self.model),
+            ("jarvis.memory.diary._now", lambda: NOW),
         ):
             patcher = patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
         # Sem embeddings por padrão; os testes da busca pelo sentido ligam com o embedder falso.
         self.embeddings = EmbeddingConfig()
-        for module in ("memory", "diary"):
+        for module in ("jarvis.memory.memory", "jarvis.memory.diary"):
             patcher = patch(f"{module}.EMBEDDINGS", self.embeddings)
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.show_card = self.patch_async("diary.show_card")
-        self.patch_async("diary.tool_status")
+        self.show_card = self.patch_async("jarvis.memory.diary.show_card")
+        self.patch_async("jarvis.memory.diary.tool_status")
 
     def rows(self, sql: str, *params: object) -> list[tuple]:
         """Reads jarvis.db directly, as another process would."""
@@ -126,7 +126,7 @@ class DiaryTestCase(unittest.IsolatedAsyncioTestCase):
         self.embeddings.api_key = "test-key"
         self.embeddings.model = "embedding-falso"
         embedder = FakeEmbedder()
-        patcher = patch("diary.embed_texts", embedder)
+        patcher = patch("jarvis.memory.diary.embed_texts", embedder)
         patcher.start()
         self.addCleanup(patcher.stop)
         return embedder
@@ -259,7 +259,7 @@ class RecordConversationTests(DiaryTestCase):
         self.assertEqual(self.rows("SELECT * FROM diary_entries"), [])
 
     def test_without_key_or_with_a_model_failure_nothing_is_written(self) -> None:
-        with patch("diary.CONFIG", diary.DiaryConfig()):
+        with patch("jarvis.memory.diary.CONFIG", diary.DiaryConfig()):
             self.assertIsNone(record_conversation(CONVERSATION, NOW))
         self.model.assert_not_called()
 
@@ -318,7 +318,7 @@ class ShutdownTests(DiaryTestCase):
         self.model.side_effect = lambda prompt: __import__("time").sleep(0.3) or json.dumps(SUMMARY)
 
         write_on_shutdown(ctx, session)
-        with patch("diary.SHUTDOWN_TIMEOUT_S", 0.05):
+        with patch("jarvis.memory.diary.SHUTDOWN_TIMEOUT_S", 0.05):
             await callbacks[0]()
 
         self.assertEqual(load_entries(), [])
@@ -497,7 +497,7 @@ class SettingsTests(unittest.TestCase):
         names = {tool.__name__ for tool in build_tools(settings)}
         self.assertFalse({"diary_lookup", "forget_diary"} & names)
 
-        with patch("memory.EMBEDDINGS", EmbeddingConfig()), patch("diary.CONFIG", diary.DiaryConfig()):
+        with patch("jarvis.memory.memory.EMBEDDINGS", EmbeddingConfig()), patch("jarvis.memory.diary.CONFIG", diary.DiaryConfig()):
             on = load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_MEMORY": "false"})
             names = {tool.__name__ for tool in build_tools(on)}
             self.assertTrue({"diary_lookup", "forget_diary"} <= names)

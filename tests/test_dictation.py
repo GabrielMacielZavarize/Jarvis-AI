@@ -8,10 +8,10 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from livekit import rtc
 
-import computer_use as cu
-import dictation
-from computer_use import FocusedField, KeyEvent, WindowInfo
-from dictation import DictationController, DictationText, edit_between, parse_utterance, said_after_write, write_once
+from jarvis.pc import computer_use as cu
+from jarvis.pc import dictation
+from jarvis.pc.computer_use import FocusedField, KeyEvent, WindowInfo
+from jarvis.pc.dictation import DictationController, DictationText, edit_between, parse_utterance, said_after_write, write_once
 from test_computer_use import CHROME, NOTEPAD, TERMINAL, WHATSAPP, FakeDesktop, say
 from test_tools import FakeHistory, FakeMessage
 
@@ -207,7 +207,7 @@ class ControllerTestCase(unittest.IsolatedAsyncioTestCase):
         for item in (
             patch.object(dictation, "DICTATION_SETTLE_SECONDS", 0.01),
             patch.object(dictation, "WATCH_POLL_SECONDS", 0.01),
-            patch("dictation.tool_status", AsyncMock()),
+            patch("jarvis.pc.dictation.tool_status", AsyncMock()),
         ):
             item.start()
             self.addCleanup(item.stop)
@@ -426,7 +426,7 @@ class ToolTests(ControllerTestCase):
         self.assertIn("só funciona no Windows", reply)
 
     async def test_write_here_types_the_users_own_words(self) -> None:
-        with patch("dictation.publish_hud_event", AsyncMock(return_value=True)) as publish:
+        with patch("jarvis.pc.dictation.publish_hud_event", AsyncMock(return_value=True)) as publish:
             reply = await dictation.write_here(self.context("Escreve aqui: chego em 10 minutos"), "chego em dez minutos")
         self.assertEqual(self.field, "Chego em 10 minutos")
         self.assertIn("Nada foi enviado", reply)
@@ -434,7 +434,7 @@ class ToolTests(ControllerTestCase):
 
     async def test_write_here_in_whatsapp_never_presses_plain_enter(self) -> None:
         self.desktop.foreground = WHATSAPP
-        with patch("dictation.publish_hud_event", AsyncMock(return_value=True)):
+        with patch("jarvis.pc.dictation.publish_hud_event", AsyncMock(return_value=True)):
             await dictation.write_here(self.context("escreve aqui oi nova linha já vou"), "")
         self.assertEqual(self.field, "Oi⇧\nJá vou")
 
@@ -445,7 +445,7 @@ class ToolTests(ControllerTestCase):
         with (
             patch.object(cu, "element_at", return_value=field),
             patch.object(cu, "POINT_PREVIEW_S", 0),
-            patch("dictation.publish_hud_event", AsyncMock(return_value=True)),
+            patch("jarvis.pc.dictation.publish_hud_event", AsyncMock(return_value=True)),
         ):
             reply = await dictation.write_here(self.context("Escreve aqui: chego em 10 minutos"), "")
         self.assertEqual(self.desktop.cursor, (500, 400))

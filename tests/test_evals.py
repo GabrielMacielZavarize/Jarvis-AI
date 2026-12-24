@@ -226,7 +226,7 @@ class RealToolTests(unittest.TestCase):
             asyncio.run(harness.build_agent(CONTEXT, persona="ultron"))
 
     def test_building_the_agent_leaves_no_mcp_state_behind(self) -> None:
-        import mcp_client
+        from jarvis.integrations import mcp_client
 
         before = dict(mcp_client.STATES)
         asyncio.run(harness.build_agent(CONTEXT))
@@ -629,13 +629,13 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual(self.run_cli("--filtro", "marte", "--modelo", "gabarito"), 2)
 
     def test_default_model_is_the_first_free_one_of_the_pool(self) -> None:
-        from model_pool import ModelPool
+        from jarvis.core.model_pool import ModelPool
 
         settings = SimpleNamespace(google_models=("modelo-a-live", "modelo-b-live"), model_rotation="fallback")
         with tempfile.TemporaryDirectory() as folder:
             pool = ModelPool(settings.google_models, path=Path(folder) / "modelos.json")
             pool.mark_failed("modelo-a-live", "429 quota")
-            with patch("model_pool.pool_for", return_value=pool):
+            with patch("jarvis.core.model_pool.pool_for", return_value=pool):
                 self.assertEqual(run.default_models(settings, everyone=False), ["modelo-b-live"])
                 self.assertEqual(run.default_models(settings, everyone=True), ["modelo-a-live", "modelo-b-live"])
         self.assertEqual(len(run.default_models(None, everyone=True)), 3)

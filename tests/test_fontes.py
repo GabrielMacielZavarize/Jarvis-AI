@@ -11,10 +11,10 @@ from urllib.parse import quote
 import pytest
 import requests
 
-import fontes
-import osint
-import quotes
-from doctor import main as doctor_main
+from jarvis.osint import fontes
+from jarvis.osint import osint
+from jarvis.day import quotes
+from jarvis.core.doctor import main as doctor_main
 
 GOOD: dict[str, Any] = {
     "ip": {
@@ -310,7 +310,7 @@ def test_urlhaus_with_a_refused_key_or_a_new_status_is_a_failure(monkeypatch: py
 def test_urlhaus_key_comes_from_the_environment_or_the_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.undo()  # o autouse trocou a função; aqui vale a de verdade
     monkeypatch.delenv("JARVIS_URLHAUS_KEY", raising=False)
-    monkeypatch.setattr(fontes, "__file__", str(tmp_path / "fontes.py"))
+    monkeypatch.setattr(fontes, "REPO_DIR", tmp_path)
     assert fontes.urlhaus_key() is None
     (tmp_path / ".env").write_text("JARVIS_URLHAUS_KEY=abc123\n", encoding="utf-8")
     assert fontes.urlhaus_key() == "abc123"
@@ -579,25 +579,25 @@ def test_the_report_when_everything_is_fine(capsys: pytest.CaptureFixture[str]) 
 
 
 def test_doctor_fontes_flag_runs_the_sources_and_returns_their_code() -> None:
-    with patch("fontes.run", return_value=2) as run:
+    with patch("jarvis.osint.fontes.run", return_value=2) as run:
         assert doctor_main(["--fontes", "--ignorar", "reddit, crt.sh"]) == 2
     run.assert_called_once_with(ignore=["reddit", " crt.sh"])
 
 
 def test_doctor_without_flag_does_not_touch_the_sources() -> None:
-    with patch("fontes.run") as run, patch("doctor.load_settings", side_effect=doctor_settings_error()):
+    with patch("jarvis.osint.fontes.run") as run, patch("jarvis.core.doctor.load_settings", side_effect=doctor_settings_error()):
         assert doctor_main([]) == 1
     run.assert_not_called()
 
 
 def doctor_settings_error() -> Exception:
-    from settings import SettingsError
+    from jarvis.core.settings import SettingsError
 
     return SettingsError("de mentira")
 
 
 def test_netcheck_measures_with_the_size_it_is_given() -> None:
-    import netcheck
+    from jarvis.day import netcheck
 
     net = FakeInternet()
     net.body = b"x" * 5000

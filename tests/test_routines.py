@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-import routines
-from routines import (
+from jarvis.alerts import routines
+from jarvis.alerts.routines import (
     PENDING_ROUTINE_S,
     RoutineError,
     RoutineScheduler,
@@ -38,9 +38,9 @@ from routines import (
     summary_for_prompt,
     user_said_yes,
 )
-from settings import load_settings
+from jarvis.core.settings import load_settings
 from test_tools import FakeMessage, FakeRunContext
-from wake_hub import PENDING_BROWSER_S, WakeHub
+from jarvis.voice.wake_hub import PENDING_BROWSER_S, WakeHub
 
 BRIEFING = {
     "greeting": "Bom dia",
@@ -70,9 +70,9 @@ class StoreCase(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.file = Path(folder.name) / "rotinas.json"
         for target, value in (
-            ("routines.ROUTINES_FILE", self.file),
-            ("routines.CONFIRMATION_WAIT_SECONDS", 0.0),
-            ("routines._now", lambda: MONDAY),
+            ("jarvis.alerts.routines.ROUTINES_FILE", self.file),
+            ("jarvis.alerts.routines.CONFIRMATION_WAIT_SECONDS", 0.0),
+            ("jarvis.alerts.routines._now", lambda: MONDAY),
         ):
             patcher = patch(target, value)
             patcher.start()
@@ -87,36 +87,36 @@ class StoreCase(unittest.IsolatedAsyncioTestCase):
                 self.cards.append(data)
             return True
 
-        show = patch("routines.show_card", AsyncMock(side_effect=record))
+        show = patch("jarvis.alerts.routines.show_card", AsyncMock(side_effect=record))
         show.start()
         self.addCleanup(show.stop)
-        status = patch("routines.tool_status", AsyncMock(return_value=True))
+        status = patch("jarvis.alerts.routines.tool_status", AsyncMock(return_value=True))
         status.start()
         self.addCleanup(status.stop)
-        self.settings = patch("routines._settings", return_value=PC_SETTINGS)
+        self.settings = patch("jarvis.alerts.routines._settings", return_value=PC_SETTINGS)
         self.settings.start()
         self.addCleanup(self.settings.stop)
 
     def tools(self, **overrides: object) -> dict[str, AsyncMock]:
         """Fake every tool a routine can call; each returns a plain success line by default."""
         answers = {
-            ("tools", "get_weather"): "Criciúma: 22 °C, céu limpo.",
-            ("tools", "search_news"): "1. Manchete A (G1)\n2. Manchete B (Folha)",
-            ("tools", "set_timer"): "Timer 'Pomodoro' iniciado para 25 minutos.",
-            ("tools", "show_on_hud"): "Painel exibido no HUD.",
-            ("pc_control", "manage_layouts"): "Layout 'trabalho' aplicado: 4 janelas no lugar.",
-            ("pc_control", "play_youtube"): "Abri 'Lo-fi beats' do canal Lofi Girl, AO VIVO.",
-            ("pc_control", "open_app"): "Abri o Notion.",
-            ("pc_control", "set_volume"): "Volume em 15%.",
-            ("pc_control", "arrange_windows"): "Minimizei 5 janelas.",
-            ("pc_control", "media_control"): "Tecla de mídia 'stop' enviada.",
-            ("pc_control", "lock_computer"): "Tela bloqueada.",
-            ("pc_control", "close_app"): "Fechei o Discord.",
+            ("jarvis.tools", "get_weather"): "Criciúma: 22 °C, céu limpo.",
+            ("jarvis.tools", "search_news"): "1. Manchete A (G1)\n2. Manchete B (Folha)",
+            ("jarvis.tools", "set_timer"): "Timer 'Pomodoro' iniciado para 25 minutos.",
+            ("jarvis.tools", "show_on_hud"): "Painel exibido no HUD.",
+            ("jarvis.pc.pc_control", "manage_layouts"): "Layout 'trabalho' aplicado: 4 janelas no lugar.",
+            ("jarvis.pc.pc_control", "play_youtube"): "Abri 'Lo-fi beats' do canal Lofi Girl, AO VIVO.",
+            ("jarvis.pc.pc_control", "open_app"): "Abri o Notion.",
+            ("jarvis.pc.pc_control", "set_volume"): "Volume em 15%.",
+            ("jarvis.pc.pc_control", "arrange_windows"): "Minimizei 5 janelas.",
+            ("jarvis.pc.pc_control", "media_control"): "Tecla de mídia 'stop' enviada.",
+            ("jarvis.pc.pc_control", "lock_computer"): "Tela bloqueada.",
+            ("jarvis.pc.pc_control", "close_app"): "Fechei o Discord.",
         }
         # O briefing vem do servidor do HUD (requests); aqui é uma função falsa.
         fetch = overrides.get("fetch_briefing", BRIEFING)
         fetch_mock = fetch if isinstance(fetch, MagicMock) else MagicMock(return_value=fetch)
-        patcher = patch("briefing.fetch_briefing", fetch_mock)
+        patcher = patch("jarvis.day.briefing.fetch_briefing", fetch_mock)
         patcher.start()
         self.addCleanup(patcher.stop)
         mocks: dict[str, AsyncMock] = {"fetch_briefing": fetch_mock}  # type: ignore[dict-item]
@@ -127,7 +127,7 @@ class StoreCase(unittest.IsolatedAsyncioTestCase):
             patcher = patch(f"{module}.{name}", mock)
             patcher.start()
             self.addCleanup(patcher.stop)
-        reminders = patch("routines.reminders_text", return_value="Lembretes: Reunião de segunda-feira às 9h.")
+        reminders = patch("jarvis.alerts.routines.reminders_text", return_value="Lembretes: Reunião de segunda-feira às 9h.")
         reminders.start()
         self.addCleanup(reminders.stop)
         return mocks
@@ -301,14 +301,14 @@ class ExecutionTests(StoreCase):
             return "nunca"
 
         self.tools(play_youtube=AsyncMock(side_effect=never))
-        with patch("routines.STEP_TIMEOUT_S", 0.05):
+        with patch("jarvis.alerts.routines.STEP_TIMEOUT_S", 0.05):
             result = await run_routine(FakeRunContext(messages=user("bom dia")), name="bom dia")
         self.assertIn("YouTube · playlist lo-fi para trabalhar: FALHOU — não terminou em 0.05 segundos.", result)
 
     async def test_without_pc_control_the_pc_steps_fail_and_the_rest_runs(self) -> None:
         mocks = self.tools()
         self.settings.stop()
-        with patch("routines._settings", return_value=NO_PC_SETTINGS):
+        with patch("jarvis.alerts.routines._settings", return_value=NO_PC_SETTINGS):
             result = await run_routine(FakeRunContext(messages=user("bom dia")), name="bom dia")
         self.settings.start()
         mocks["manage_layouts"].assert_not_awaited()
@@ -406,7 +406,7 @@ class BriefingStepTests(StoreCase):
             get_weather="Cidade 'Criciúma' não encontrada.",
             search_news=AsyncMock(side_effect=RuntimeError("DDGS caiu")),
         )
-        with patch("routines.reminders_text", return_value=""), self.assertRaisesRegex(RoutineError, "JARVIS_ENABLE_DAY=false"):
+        with patch("jarvis.alerts.routines.reminders_text", return_value=""), self.assertRaisesRegex(RoutineError, "JARVIS_ENABLE_DAY=false"):
             await routines._execute(parse_step("briefing"), FakeRunContext(), no_day)
 
     async def test_a_saved_good_morning_keeps_its_old_steps(self) -> None:
@@ -663,7 +663,7 @@ class ServerRoutineTests(unittest.TestCase):
         self.data["bom dia"]["schedule"] = {"days": [0, 1, 2, 3, 4], "time": "08:00", "enabled": True}
         self.scheduler = RoutineScheduler(load=lambda: self.data, now=lambda: MONDAY)
         self.opened: list[str] = []
-        from server import create_app
+        from jarvis.server.server import create_app
 
         self.app = create_app(reload_env=False, routine_scheduler=self.scheduler, open_browser=self.opened.append)
         self.client = TestClient(self.app, base_url="http://127.0.0.1")
@@ -679,7 +679,7 @@ class ServerRoutineTests(unittest.TestCase):
 
     def test_due_routine_opens_the_browser_when_no_tab_is_open(self) -> None:
         self.app.state.hud_url = "http://127.0.0.1:8000"
-        with patch("server.threading.Thread") as thread:
+        with patch("jarvis.server.server.threading.Thread") as thread:
             self.scheduler.tick()
         thread.assert_called_once_with(target=self.opened.append, args=("http://127.0.0.1:8000",), daemon=True)
         self.assertEqual(self.app.state.wake_hub.undelivered_routine, "bom dia")
@@ -751,7 +751,7 @@ class AgentSideTests(StoreCase):
         self.assertIn("Rotina 'X': 0 de 0 passos concluídos.", build_report(run))
 
     def test_instructions_list_the_routines(self) -> None:
-        from prompts import build_agent_instructions
+        from jarvis.core.prompts import build_agent_instructions
 
         text = build_agent_instructions(routines=summary_for_prompt(default_routines()))
         self.assertIn("# Rotinas salvas", text)

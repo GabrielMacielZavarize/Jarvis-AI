@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from local_intents import HELP_LINES, Intent, normalize, parse_monitor, parse_number, recognize
+from jarvis.voice.local_intents import HELP_LINES, Intent, normalize, parse_monitor, parse_number, recognize
 
 ROUTINES = {
     "bom dia": ["Bom dia", "bom dia jarvis", "rotina da manha", "manha"],

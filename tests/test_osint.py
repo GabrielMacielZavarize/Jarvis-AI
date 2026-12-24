@@ -16,10 +16,10 @@ from unittest.mock import AsyncMock, patch
 import requests
 from fastapi.testclient import TestClient
 
-import osint
-from osint import OsintError
-from server import create_app
-from settings import load_settings
+from jarvis.osint import osint
+from jarvis.osint.osint import OsintError
+from jarvis.server.server import create_app
+from jarvis.core.settings import load_settings
 
 LOCAL = "http://127.0.0.1:8000"
 
@@ -924,7 +924,7 @@ class NetworkTests(unittest.TestCase):
     def test_network_needs_its_own_switch(self) -> None:
         with self.assertRaisesRegex(OsintError, "JARVIS_OSINT_NETWORK"):
             osint.run_lookup("rede", "", http=FakeHttp({}))
-        with patch("osint.lookup_network", return_value={"kind": "network"}) as lookup:
+        with patch("jarvis.osint.osint.lookup_network", return_value={"kind": "network"}) as lookup:
             self.assertEqual(osint.run_lookup("minha rede", "", network_enabled=True, http=FakeHttp({})), {"kind": "network"})
         lookup.assert_called_once()
 
@@ -948,7 +948,7 @@ class RunLookupTests(unittest.TestCase):
             osint.run_lookup(None, "x" * 2001, http=http)
 
     def test_run_lookup_hands_the_urlhaus_key_only_to_the_link_lookup(self) -> None:
-        with patch("osint.lookup_url", return_value={"kind": "url"}) as lookup:
+        with patch("jarvis.osint.osint.lookup_url", return_value={"kind": "url"}) as lookup:
             osint.run_lookup("link", "https://exemplo.com", urlhaus_key="k")
             osint.run_lookup("auto", "https://exemplo.com/x", urlhaus_key=None)
         self.assertEqual([call.kwargs["urlhaus_key"] for call in lookup.call_args_list], ["k", None])
@@ -975,13 +975,13 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.card = AsyncMock()
         self.net = AsyncMock()
         for name, mock in (("tool_status", self.status), ("show_card", self.card), ("net_activity", self.net)):
-            patcher = patch(f"osint.{name}", mock)
+            patcher = patch(f"jarvis.osint.osint.{name}", mock)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.tool = osint.build_osint_tools(False)[0]
 
     async def test_projects_the_card_and_answers_with_the_summary(self) -> None:
-        with patch("osint.requests.get", return_value=FakeResponse(GEO)):
+        with patch("jarvis.osint.osint.requests.get", return_value=FakeResponse(GEO)):
             text = await self.tool(SimpleNamespace(), kind="ip", target="8.8.8.8")
         self.assertIn("Mountain View", text)
         kind, data = self.card.await_args.args
@@ -992,7 +992,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_link_lookup_announces_urlhaus_only_with_a_key(self) -> None:
         keyed = osint.build_osint_tools(False, "chave")[0]
-        with patch("osint.run_lookup", return_value=osint.lookup_ip("8.8.8.8", FakeHttp({"ipwho.is": FakeResponse(GEO)}))) as run:
+        with patch("jarvis.osint.osint.run_lookup", return_value=osint.lookup_ip("8.8.8.8", FakeHttp({"ipwho.is": FakeResponse(GEO)}))) as run:
             await keyed(SimpleNamespace(), kind="url", target="https://exemplo.com")
             self.assertEqual(run.call_args.kwargs["urlhaus_key"], "chave")
             self.assertIn("urlhaus-api.abuse.ch", self.net.await_args.args[0])
@@ -1009,13 +1009,13 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.status.await_args_list[-1].args[1], "error")
 
     async def test_unexpected_error_does_not_leak_details(self) -> None:
-        with patch("osint.run_lookup", side_effect=RuntimeError("segredo interno")):
+        with patch("jarvis.osint.osint.run_lookup", side_effect=RuntimeError("segredo interno")):
             text = await self.tool(SimpleNamespace(), kind="ip", target="8.8.8.8")
         self.assertNotIn("segredo", text)
         self.assertIn("erro inesperado", text)
 
     def test_tool_is_registered_by_default_and_can_be_turned_off(self) -> None:
-        from tools import build_tools
+        from jarvis.tools import build_tools
 
         names = [tool.__name__ for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k"}))]
         self.assertIn("osint_lookup", names)
@@ -1025,7 +1025,7 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_OSINT_NETWORK": "true"}).osint_network_enabled)
 
     def test_tool_has_its_own_group_for_on_demand_tools(self) -> None:
-        from tool_routing import GROUPS
+        from jarvis.core.tool_routing import GROUPS
 
         group = next(group for group in GROUPS if group.name == "olho")
         self.assertEqual(group.tools, ("osint_lookup",))
@@ -1049,7 +1049,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual([kind["id"] for kind in info["kinds"]], list(osint.KINDS))
 
     def test_lookup_returns_the_card(self) -> None:
-        with patch("osint.requests.get", return_value=FakeResponse(GEO)):
+        with patch("jarvis.osint.osint.requests.get", return_value=FakeResponse(GEO)):
             response = self.client().post("/api/osint", json={"target": "8.8.8.8"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["point"]["name"], "Mountain View")
@@ -1057,7 +1057,7 @@ class RouteTests(unittest.TestCase):
     def test_link_lookup_uses_the_urlhaus_key_from_the_env(self) -> None:
         chain = [{"url": "https://exemplo.com/a", "status": 200}]
         answer = FakeResponse({"query_status": "no_results"})
-        with patch("osint.follow_redirects", return_value=chain), patch("osint.requests.get", return_value=FakeResponse({})), patch("osint.requests.post", return_value=answer) as post:
+        with patch("jarvis.osint.osint.follow_redirects", return_value=chain), patch("jarvis.osint.osint.requests.get", return_value=FakeResponse({})), patch("jarvis.osint.osint.requests.post", return_value=answer) as post:
             keyed = self.client({"JARVIS_URLHAUS_KEY": "chave-env"}).post("/api/osint", json={"kind": "url", "target": "https://exemplo.com/a"})
             self.assertEqual(keyed.status_code, 200)
             self.assertEqual(post.call_args.kwargs["headers"]["Auth-Key"], "chave-env")
@@ -1079,14 +1079,14 @@ class RouteTests(unittest.TestCase):
 
     def test_detect_tells_the_kind_without_looking_anything_up(self) -> None:
         client = self.client()
-        with patch("osint.requests.get") as get:
+        with patch("jarvis.osint.osint.requests.get") as get:
             self.assertEqual(client.get("/api/osint/detect", params={"q": "github.com"}).json(), {"kind": "domain", "label": "Domínio", "refused": False})
             self.assertEqual(client.get("/api/osint/detect", params={"q": "123.456.789-09"}).json(), {"kind": None, "label": None, "refused": True})
         get.assert_not_called()
 
     def test_pwned_route_never_sees_more_than_the_prefix(self) -> None:
         body = "1E4C9B93F3F0682250B6CF8331B7EE68FD8:9545824\r\n"
-        with patch("osint.requests.get", return_value=FakeResponse(text=body)) as get:
+        with patch("jarvis.osint.osint.requests.get", return_value=FakeResponse(text=body)) as get:
             client = self.client()
             response = client.get("/api/osint/pwned/5baa6")
             self.assertEqual(response.json(), {"prefix": "5BAA6", "suffixes": [["1E4C9B93F3F0682250B6CF8331B7EE68FD8", 9545824]]})

@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from model_pool import COOLDOWNS, ModelPool, classify_failure, cooldown_until
+from jarvis.core.model_pool import COOLDOWNS, ModelPool, classify_failure, cooldown_until
 
 MODELS = ("gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-12-2025")
 
@@ -132,8 +132,8 @@ class FailoverTests(unittest.TestCase):
     def run_failover(self, *errors: str) -> tuple[SimpleNamespace, FakeSession]:
         from livekit.agents import llm
 
-        from backends import JarvisAgent, watch_model_failover
-        from settings import load_settings
+        from jarvis.core.backends import JarvisAgent, watch_model_failover
+        from jarvis.core.settings import load_settings
 
         async def scenario() -> tuple[SimpleNamespace, FakeSession]:
             settings = load_settings({"GOOGLE_API_KEY": "test-key"})
@@ -163,7 +163,7 @@ class FailoverTests(unittest.TestCase):
         self.assertFalse(self.pool.available(MODELS[0]))
 
     def test_pause_and_switch_go_to_the_health_panel(self) -> None:
-        with patch("backends.report_health") as reported:
+        with patch("jarvis.core.backends.report_health") as reported:
             self.run_failover("429 RESOURCE_EXHAUSTED quota")
 
         self.assertEqual(
@@ -183,8 +183,8 @@ class FailoverTests(unittest.TestCase):
     def test_recoverable_errors_are_left_to_the_plugin(self) -> None:
         from livekit.agents import llm
 
-        from backends import JarvisAgent, watch_model_failover
-        from settings import load_settings
+        from jarvis.core.backends import JarvisAgent, watch_model_failover
+        from jarvis.core.settings import load_settings
 
         session = FakeSession(JarvisAgent("Você é o Jarvis."))
         runtime = SimpleNamespace(
@@ -200,8 +200,8 @@ class FailoverTests(unittest.TestCase):
     def fire_unrecoverable(self, pool: ModelPool, text: str) -> tuple[Any, FakeSession]:
         from livekit.agents import llm
 
-        from backends import JarvisAgent, watch_model_failover
-        from settings import load_settings
+        from jarvis.core.backends import JarvisAgent, watch_model_failover
+        from jarvis.core.settings import load_settings
 
         async def scenario() -> tuple[Any, FakeSession]:
             session = FakeSession(JarvisAgent("Você é o Jarvis."))
@@ -235,8 +235,8 @@ class FailoverTests(unittest.TestCase):
 class GeminiModelTests(unittest.TestCase):
     def test_live_uses_the_v1beta_api(self) -> None:
         # O google-genai 3.x usa a "v1" por padrão, sem o endpoint Live (HTTP 404 no websocket).
-        from backends import build_gemini_model
-        from settings import load_settings
+        from jarvis.core.backends import build_gemini_model
+        from jarvis.core.settings import load_settings
 
         model = build_gemini_model(load_settings({"GOOGLE_API_KEY": "test-key"}))
 

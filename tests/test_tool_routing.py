@@ -10,11 +10,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from livekit.agents import RunContext, ToolError, function_tool, llm
 
-import tool_routing
-from prompts import build_agent_instructions
-from settings import SettingsError, load_settings
-from tool_routing import GROUPS, ToolRouter, declaration_count, describe_tool, route_tools, should_route, tool_name
-from tools import build_tools, end_session, get_current_time, get_weather, set_timer
+from jarvis.core import tool_routing
+from jarvis.core.prompts import build_agent_instructions
+from jarvis.core.settings import SettingsError, load_settings
+from jarvis.core.tool_routing import GROUPS, ToolRouter, declaration_count, describe_tool, route_tools, should_route, tool_name
+from jarvis.tools import build_tools, end_session, get_current_time, get_weather, set_timer
 
 ALL_FEATURES = {
     "GOOGLE_API_KEY": "test-key",
@@ -242,7 +242,7 @@ async def gesture_control(context: RunContext, action: str) -> str:
 
 class UseToolsTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        patcher = patch("tool_routing.tool_status", new=AsyncMock())
+        patcher = patch("jarvis.core.tool_routing.tool_status", new=AsyncMock())
         patcher.start()
         self.addCleanup(patcher.stop)
         CALLS.clear()
@@ -335,10 +335,10 @@ class UseToolsTests(unittest.IsolatedAsyncioTestCase):
 
 
 def runtime_for(env: dict[str, str]):
-    from backends import build_runtime
+    from jarvis.core.backends import build_runtime
 
     async def build():
-        with patch("backends._monitor_layout", return_value=None):
+        with patch("jarvis.core.backends._monitor_layout", return_value=None):
             return build_runtime(load_settings(env), load_vad=False)
 
     return asyncio.run(build())
@@ -374,8 +374,8 @@ class PromptAndRuntimeTests(unittest.TestCase):
         self.assertNotIn("# Ferramentas sob demanda", runtime.agent.instructions)
 
     def test_fallback_model_keeps_the_agent_tools(self) -> None:
-        from backends import JarvisAgent, watch_model_failover
-        from model_pool import ModelPool
+        from jarvis.core.backends import JarvisAgent, watch_model_failover
+        from jarvis.core.model_pool import ModelPool
         from test_model_pool import MODELS, Clock
         from test_model_pool import FakeSession as PoolSession
 

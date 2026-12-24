@@ -51,7 +51,7 @@ def _split(values: list[str]) -> list[str]:
 
 def _settings() -> object | None:
     try:
-        from settings import Settings
+        from jarvis.core.settings import Settings
 
         return Settings.from_env()
     except Exception as exc:
@@ -61,8 +61,8 @@ def _settings() -> object | None:
 
 def default_models(settings: object | None, everyone: bool) -> list[str]:
     """O modelo da conversa: o primeiro livre da fila (modelos.json guarda as pausas por cota)."""
-    from model_pool import pool_for
-    from settings import DEFAULT_GOOGLE_FALLBACK_MODELS, DEFAULT_GOOGLE_MODEL
+    from jarvis.core.model_pool import pool_for
+    from jarvis.core.settings import DEFAULT_GOOGLE_FALLBACK_MODELS, DEFAULT_GOOGLE_MODEL
 
     if settings is None:
         queue = (DEFAULT_GOOGLE_MODEL, *DEFAULT_GOOGLE_FALLBACK_MODELS)

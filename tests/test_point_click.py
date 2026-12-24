@@ -4,9 +4,9 @@ import unittest
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import computer_use as cu
-from computer_use import FocusedField, MouseEvent, PointedElement, WindowInfo
-from gestures import GestureEngine, GestureService
+from jarvis.pc import computer_use as cu
+from jarvis.pc.computer_use import FocusedField, MouseEvent, PointedElement, WindowInfo
+from jarvis.gestures.gestures import GestureEngine, GestureService
 from hand_fixtures import absent, end_of, hold
 from test_computer_use import CHROME, NOTEPAD, UAC, FakeDesktop, context, located, say
 from test_gestures import FakeTracker, armed_machine, play
@@ -111,7 +111,7 @@ class PointedClickTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ctx.userdata[cu.STATE_KEY]["log"][-1]["text"].split(" O lugar")[0], result.split(" O lugar")[0])
 
     async def test_the_hud_card_shows_where_it_clicks(self) -> None:
-        with patch("computer_use.show_card") as card, patch("computer_use.send_screenshot") as shot:
+        with patch("jarvis.pc.computer_use.show_card") as card, patch("jarvis.pc.computer_use.send_screenshot") as shot:
             await cu.click_on_screen(context("clica aqui"), target="aqui")
         payload = card.await_args.args[1]
         self.assertEqual(payload["status"], "done")
@@ -349,9 +349,9 @@ def win_screens() -> list[Any]:
 
 class RegistrationTests(unittest.TestCase):
     def test_build_tools_wires_the_pointer_only_with_gestures_and_mouse(self) -> None:
-        import gestures
-        from settings import load_settings
-        from tools import build_tools
+        from jarvis.gestures import gestures
+        from jarvis.core.settings import load_settings
+        from jarvis.tools import build_tools
 
         self.addCleanup(cu.set_pointer, None)
         cu.set_pointer(None)
@@ -364,7 +364,7 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(cu.MARKER, gestures.SERVICE.mark_point)
 
     def test_prompt_tells_the_model_about_click_here(self) -> None:
-        from prompts import AGENT_INSTRUCTION
+        from jarvis.core.prompts import AGENT_INSTRUCTION
 
         self.assertIn('click_on_screen("aqui")', AGENT_INSTRUCTION)
 

@@ -15,13 +15,13 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-import tray
-import tray_icon
-from server import create_app
-from tray import Autostart, MenuEntry, TrayController, TrayState, build_menu
-from tray_icon import WM_BALLOON, WM_CLOSE, WM_DESTROY, WM_LBUTTONDBLCLK, WM_RBUTTONUP, WM_STATE, WM_TRAY, Win32TrayIcon
-from wake_hub import WakeHub, _config_event
-from settings import load_settings
+from jarvis.server import tray
+from jarvis.server import tray_icon
+from jarvis.server.server import create_app
+from jarvis.server.tray import Autostart, MenuEntry, TrayController, TrayState, build_menu
+from jarvis.server.tray_icon import WM_BALLOON, WM_CLOSE, WM_DESTROY, WM_LBUTTONDBLCLK, WM_RBUTTONUP, WM_STATE, WM_TRAY, Win32TrayIcon
+from jarvis.voice.wake_hub import WakeHub, _config_event
+from jarvis.core.settings import load_settings
 
 SECRET = "tray-s3cret"
 TRAY = {tray.SECRET_HEADER: SECRET}
@@ -668,7 +668,7 @@ class IconDrawingTests(unittest.TestCase):
 
 class JarvisIntegrationTests(unittest.TestCase):
     def test_tray_controller_reports_the_agent(self) -> None:
-        import jarvis
+        from jarvis import launcher as jarvis
 
         app = SimpleNamespace(state=SimpleNamespace(uvicorn=SimpleNamespace(should_exit=False)))
         alive = MagicMock()
@@ -686,7 +686,7 @@ class JarvisIntegrationTests(unittest.TestCase):
         self.assertTrue(app.state.uvicorn.should_exit)
 
     def test_gestures_item_follows_the_flag(self) -> None:
-        import jarvis
+        from jarvis import launcher as jarvis
 
         app = SimpleNamespace(state=SimpleNamespace())
         with patch.dict(os.environ, {tray.SECRET_ENV: SECRET, "JARVIS_ENABLE_GESTURES": "false"}), patch.object(

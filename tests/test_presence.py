@@ -11,9 +11,9 @@ from unittest.mock import patch
 import numpy as np
 from fastapi.testclient import TestClient
 
-import presence
-from camera import CameraError
-from presence import (
+from jarvis.vision import presence
+from jarvis.vision.camera import CameraError
+from jarvis.vision.presence import (
     CAMERA_OFF,
     INPUT_GRACE_S,
     OwnerProfile,
@@ -25,9 +25,9 @@ from presence import (
     build_welcome_instruction,
     human_minutes,
 )
-from server import PRESENCE_TOOL_NAMES, create_app
-from settings import SettingsError, load_settings
-from wake_hub import WakeHub
+from jarvis.server.server import PRESENCE_TOOL_NAMES, create_app
+from jarvis.core.settings import SettingsError, load_settings
+from jarvis.voice.wake_hub import WakeHub
 
 TUNING = Tuning(arrive_s=1.5, gap_s=1.2, leave_s=20.0, away_s=300.0, welcome_s=120.0)
 CAMERA_ENV = {
@@ -384,7 +384,7 @@ class PresenceThreadTests(unittest.TestCase):
 class WindowsSystemTests(unittest.TestCase):
     def test_media_key_only_when_something_is_playing(self) -> None:
         system = presence.WindowsSystem()
-        with patch("pc_control.press_media_key") as press:
+        with patch("jarvis.pc.pc_control.press_media_key") as press:
             with patch.object(system, "_audio_peak", return_value=0.0):
                 self.assertFalse(system.pause_media())
             press.assert_not_called()  # play/pause alterna: sem som, daria play
@@ -393,7 +393,7 @@ class WindowsSystemTests(unittest.TestCase):
             press.assert_called_once_with("play_pause")
 
     def test_lock_uses_pc_control(self) -> None:
-        with patch("pc_control.lock_workstation") as lock:
+        with patch("jarvis.pc.pc_control.lock_workstation") as lock:
             presence.WindowsSystem().lock()
         lock.assert_called_once_with()
 
@@ -616,7 +616,7 @@ class AgentSideTests(unittest.TestCase):
             asyncio.run(presence.note_soon("algo"))  # não levanta
 
     def test_tool_is_registered_only_when_enabled(self) -> None:
-        from tools import build_tools
+        from jarvis.tools import build_tools
 
         names = [tool.__name__ for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_PRESENCE": "true"}))]
         self.assertIn("presence_control", names)

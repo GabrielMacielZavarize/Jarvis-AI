@@ -13,14 +13,14 @@ from unittest.mock import AsyncMock, patch
 
 import numpy as np
 
-import computer_use as cu
-import confirmation
-import voiceprint
-from confirmation import voice_refusal, wait_for_user_confirmation
-from settings import SettingsError, load_settings
+from jarvis.pc import computer_use as cu
+from jarvis.core import confirmation
+from jarvis.voice import voiceprint
+from jarvis.core.confirmation import voice_refusal, wait_for_user_confirmation
+from jarvis.core.settings import SettingsError, load_settings
 from test_tools import FakeHistory, FakeMessage, FakeRunContext, FakeSMTP, email_tools
-from tools import PENDING_EMAIL_KEY
-from voiceprint import SpeechBuffer, VoiceGuard, VoiceProfile, VoiceprintUnavailable
+from jarvis.tools import PENDING_EMAIL_KEY
+from jarvis.voice.voiceprint import SpeechBuffer, VoiceGuard, VoiceProfile, VoiceprintUnavailable
 
 RATE = 16_000
 OWNER, STRANGER = 1000, 3000  # amplitude constante que o embedder falso reconhece
@@ -231,7 +231,7 @@ class SherpaEmbedderTests(unittest.TestCase):
 
     def test_model_download_failure_is_unavailable(self) -> None:
         fake = SimpleNamespace(SpeakerEmbeddingExtractorConfig=dict, SpeakerEmbeddingExtractor=object)
-        with patch.dict(sys.modules, {"sherpa_onnx": fake}), patch("presence.ensure_model", side_effect=OSError("sem rede")):
+        with patch.dict(sys.modules, {"sherpa_onnx": fake}), patch("jarvis.vision.presence.ensure_model", side_effect=OSError("sem rede")):
             with self.assertRaises(VoiceprintUnavailable):
                 voiceprint.SherpaEmbedder()
 
@@ -348,13 +348,13 @@ class ScreenAndEmailTests(VoiceprintCase):
         enroll_owner(self.profile_path)
 
         speak(self.guard, self.clock, STRANGER)
-        with patch("tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
             refused = await tools["confirm_email_send"](context, code=code)
         self.assertIn("Não reconheci a sua voz", refused)
         self.assertIsNotNone(context.userdata[PENDING_EMAIL_KEY])
 
         speak(self.guard, self.clock, OWNER)
-        with patch("tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
             sent = await tools["confirm_email_send"](context, code=code)
         self.assertIn("Email enviado com sucesso", sent)
 

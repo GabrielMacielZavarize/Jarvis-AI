@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import pc_control
-import win_desktop
-from pc_control import PCControlError, apply_layout, arrange_action, layouts_action, save_layout, screens_action
-from prompts import AGENT_INSTRUCTION
+from jarvis.pc import pc_control
+from jarvis.pc import win_desktop
+from jarvis.pc.pc_control import PCControlError, apply_layout, arrange_action, layouts_action, save_layout, screens_action
+from jarvis.core.prompts import AGENT_INSTRUCTION
 from test_pc_control import DesktopCase, win
-from win_desktop import DisplayTarget, Monitor
+from jarvis.pc.win_desktop import DisplayTarget, Monitor
 
 _GUARDS: list[Any] = []
 
@@ -22,15 +22,15 @@ _GUARDS: list[Any] = []
 def setUpModule() -> None:
     """Safety net: no test here may focus, move, open or close anything on the real desktop."""
     targets = [
-        "win_desktop.bring_to_front",
-        "win_desktop.move_to_monitor",
-        "win_desktop.restore_placement",
-        "win_desktop.show_window",
-        "win_desktop.close_window",
-        "pc_control.os.startfile",
-        "pc_control.subprocess.Popen",
-        "pc_control.subprocess.run",
-        "pc_control.webbrowser.open",
+        "jarvis.pc.win_desktop.bring_to_front",
+        "jarvis.pc.win_desktop.move_to_monitor",
+        "jarvis.pc.win_desktop.restore_placement",
+        "jarvis.pc.win_desktop.show_window",
+        "jarvis.pc.win_desktop.close_window",
+        "jarvis.pc.pc_control.os.startfile",
+        "jarvis.pc.pc_control.subprocess.Popen",
+        "jarvis.pc.pc_control.subprocess.run",
+        "jarvis.pc.pc_control.webbrowser.open",
     ]
     for target in targets:
 
@@ -235,7 +235,7 @@ class ScreenNameToolTests(ScreensDesktop):
         self.assertIn("Não sei qual é a tela 'cozinha'", str(ctx.exception))
 
     def test_capture_label_uses_the_name(self) -> None:
-        with patch("pc_control.win_desktop.grab_monitor", return_value="imagem") as grab:
+        with patch("jarvis.pc.pc_control.win_desktop.grab_monitor", return_value="imagem") as grab:
             image, label = pc_control.capture_screen("de cima")
         grab.assert_called_once_with(TOP)
         self.assertEqual((image, label), ("imagem", "monitor de cima (tela 3)"))
@@ -367,8 +367,8 @@ class LayoutTests(FourWindows):
             self.place(win(13, "Spotify Free", "spotify.exe"), VERTICAL)
             return "Abri Spotify."
 
-        with patch("pc_control.resolve_app", return_value=("Spotify", "shell:AppsFolder\\Spotify", False)), patch(
-            "pc_control.launch_app", side_effect=launch
+        with patch("jarvis.pc.pc_control.resolve_app", return_value=("Spotify", "shell:AppsFolder\\Spotify", False)), patch(
+            "jarvis.pc.pc_control.launch_app", side_effect=launch
         ) as launched:
             result = layouts_action("apply", "modo trabalho")
 
@@ -394,7 +394,7 @@ class LayoutTests(FourWindows):
     def test_apps_that_cannot_be_reopened_are_reported(self) -> None:
         save_layout("trabalho")
         self.windows_now.remove(CHROME)
-        with patch("pc_control.resolve_app", return_value=("Chrome", "https://chrome.com", True)):
+        with patch("jarvis.pc.pc_control.resolve_app", return_value=("Chrome", "https://chrome.com", True)):
             result = apply_layout("trabalho")
         self.assertIn("Não abri: chrome (não é um app instalado)", result)
         self.assertIn("3 janelas no lugar", result)

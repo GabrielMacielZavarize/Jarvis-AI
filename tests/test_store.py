@@ -14,12 +14,12 @@ from unittest.mock import patch
 
 import pytest
 
-import diary
-import focus
-import memory
-import netwatch
-import store
-import tasks
+from jarvis.memory import diary
+from jarvis.day import focus
+from jarvis.memory import memory
+from jarvis.osint import netwatch
+from jarvis.core import store
+from jarvis.day import tasks
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -46,7 +46,7 @@ def test_migrations_run_in_order_and_only_once(tmp_path):
     extra = ("CREATE TABLE extra (x INTEGER)", "INSERT INTO extra VALUES (1)")
     with store.transaction(db):
         pass
-    with patch("store.MIGRATIONS", (*store.MIGRATIONS, extra)), patch("store.SCHEMA_VERSION", store.SCHEMA_VERSION + 1):
+    with patch("jarvis.core.store.MIGRATIONS", (*store.MIGRATIONS, extra)), patch("jarvis.core.store.SCHEMA_VERSION", store.SCHEMA_VERSION + 1):
         for _ in range(2):
             with store.transaction(db):
                 pass
@@ -150,7 +150,7 @@ def test_another_process_writing_at_the_same_time_loses_nothing(tmp_path):
         import sys
         sys.path.insert(0, {str(ROOT)!r})
         from pathlib import Path
-        import tasks
+        from jarvis.day import tasks
         for index in range(25):
             tasks.add_item(f"{{sys.argv[1]}} {{index}}", path=Path({str(path)!r}))
         """

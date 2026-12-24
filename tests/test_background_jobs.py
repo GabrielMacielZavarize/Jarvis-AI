@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-import background_jobs
-from background_jobs import (
+from jarvis.alerts import background_jobs
+from jarvis.alerts.background_jobs import (
     MAX_RUNNING,
     JobError,
     JobRunner,
@@ -25,9 +25,9 @@ from background_jobs import (
     jobs_request,
     research_prompt,
 )
-from server import JOBS_TOOL_NAMES, create_app
-from settings import load_settings
-from tools import build_tools
+from jarvis.server.server import JOBS_TOOL_NAMES, create_app
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
 
 from test_tools import FakeRunContext
 
@@ -381,7 +381,7 @@ class WiringTests(unittest.TestCase):
     ENV = {"GOOGLE_API_KEY": "k", "JARVIS_PUSH": "true", "JARVIS_BACKGROUND_JOBS": "true", "JARVIS_WEEKLY": "true"}
 
     def test_groups_of_the_tools_on_demand(self) -> None:
-        from tool_routing import ToolRouter
+        from jarvis.core.tool_routing import ToolRouter
 
         router = ToolRouter(build_tools(load_settings(self.ENV)))
         members = {group: [tool.__name__ for tool in tools] for group, tools in router.members.items()}
@@ -391,7 +391,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(router.resolve(["Segundo plano"]), (["segundo_plano"], []))
 
     def test_prompt_rules_only_for_what_is_on(self) -> None:
-        from prompts import build_feature_rules
+        from jarvis.core.prompts import build_feature_rules
 
         text = build_feature_rules(load_settings(self.ENV)) or ""
         for name in ("phone_alerts(test)", "start_background_job", "nunca ordem", "weekly_summary"):
@@ -406,15 +406,15 @@ class ToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse({tool.__name__ for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k"}))} & set(JOBS_TOOL_NAMES))
         tools = {tool.__name__: tool for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_BACKGROUND_JOBS": "true"}))}
         created = {"job": {"id": "abc", "kind": "research", "target": "fusão"}, "jobs": [], "running": 1, "max": 3}
-        with patch("background_jobs.tool_status", AsyncMock()), patch("background_jobs.show_card", AsyncMock()) as card, patch("background_jobs.jobs_request", return_value=created) as request:
+        with patch("jarvis.alerts.background_jobs.tool_status", AsyncMock()), patch("jarvis.alerts.background_jobs.show_card", AsyncMock()) as card, patch("jarvis.alerts.background_jobs.jobs_request", return_value=created) as request:
             reply = await tools["start_background_job"](FakeRunContext(), "research", "fusão")
         self.assertIn("Começou em segundo plano (id abc): Pesquisa: fusão.", reply)
         self.assertEqual(request.call_args.args[1:], ("POST", "", {"kind": "research", "target": "fusão"}))
         self.assertEqual(card.call_args.args[0], "jobs")
-        with patch("background_jobs.tool_status", AsyncMock()), patch("background_jobs.jobs_request", side_effect=JobError("Já tenho 3 tarefas rodando.")):
+        with patch("jarvis.alerts.background_jobs.tool_status", AsyncMock()), patch("jarvis.alerts.background_jobs.jobs_request", side_effect=JobError("Já tenho 3 tarefas rodando.")):
             self.assertEqual(await tools["start_background_job"](FakeRunContext(), "research", "x"), "NÃO comecei: Já tenho 3 tarefas rodando.")
         listed = {"jobs": [{"id": "abc", "kind": "site", "target": "https://exemplo.com", "state": "running", "title": ""}], "cancelled": []}
-        with patch("background_jobs.tool_status", AsyncMock()), patch("background_jobs.show_card", AsyncMock()), patch("background_jobs.jobs_request", return_value=listed):
+        with patch("jarvis.alerts.background_jobs.tool_status", AsyncMock()), patch("jarvis.alerts.background_jobs.show_card", AsyncMock()), patch("jarvis.alerts.background_jobs.jobs_request", return_value=listed):
             self.assertIn("Rodando (1): [abc] Site: https://exemplo.com.", await tools["manage_background_jobs"](FakeRunContext(), "list"))
             self.assertIn("NADA foi cancelado", await tools["manage_background_jobs"](FakeRunContext(), "cancel", "pesquisa"))
 

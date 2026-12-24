@@ -17,12 +17,12 @@ from unittest.mock import AsyncMock, patch
 import requests
 from fastapi.testclient import TestClient
 
-import netwatch
-import osint
-import proactive
-from proactive import NetworkMonitor, Notice, ProactiveEngine, configure_alerts
-from server import create_app
-from settings import SettingsError, load_settings
+from jarvis.osint import netwatch
+from jarvis.osint import osint
+from jarvis.alerts import proactive
+from jarvis.alerts.proactive import NetworkMonitor, Notice, ProactiveEngine, configure_alerts
+from jarvis.server.server import create_app
+from jarvis.core.settings import SettingsError, load_settings
 from test_proactive import BRT, FakeClock, FakeHub, FileTestCase, at
 from test_tools import FakeRunContext
 
@@ -78,12 +78,12 @@ class MacTests(unittest.TestCase):
 
 class ReadNeighborsTests(unittest.TestCase):
     def test_windows_output(self) -> None:
-        with patch("osint.platform.system", return_value="Windows"):
+        with patch("jarvis.osint.osint.platform.system", return_value="Windows"):
             found = netwatch.read_neighbors(arp(WINDOWS_ARP))
         self.assertEqual(found, seen(ROUTER, TV, PHONE))
 
     def test_linux_output_skips_failed_and_ipv6_entries(self) -> None:
-        with patch("osint.platform.system", return_value="Linux"):
+        with patch("jarvis.osint.osint.platform.system", return_value="Linux"):
             found = netwatch.read_neighbors(arp(LINUX_NEIGH))
         self.assertEqual([item["ip"] for item in found], ["192.168.0.1", "192.168.0.23"])
 
@@ -94,9 +94,9 @@ class ReadNeighborsTests(unittest.TestCase):
             calls.append(command)
             return SimpleNamespace(stdout="")
 
-        with patch("osint.platform.system", return_value="Linux"):
+        with patch("jarvis.osint.osint.platform.system", return_value="Linux"):
             netwatch.read_neighbors(run)
-        with patch("osint.platform.system", return_value="Windows"):
+        with patch("jarvis.osint.osint.platform.system", return_value="Windows"):
             netwatch.read_neighbors(run)
         self.assertEqual(calls, [["ip", "neigh", "show"], ["arp", "-a"]])  # leitura da tabela: nada de ping nem de varredura
 
@@ -116,7 +116,7 @@ class DeviceFileCase(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "rede_aparelhos.json"
-        patcher = patch("netwatch.DEVICES_FILE", self.path)
+        patcher = patch("jarvis.osint.netwatch.DEVICES_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -313,7 +313,7 @@ class NetworkEngineTests(FileTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        patcher = patch("netwatch.DEVICES_FILE", self.folder / "rede_aparelhos.json")
+        patcher = patch("jarvis.osint.netwatch.DEVICES_FILE", self.folder / "rede_aparelhos.json")
         patcher.start()
         self.addCleanup(patcher.stop)
         self.clock = FakeClock(at(19, 10))
@@ -377,7 +377,7 @@ class NetworkEngineTests(FileTestCase):
         self.assertEqual([way for _, way in routed], ["hud"])
 
     async def test_voice_can_mute_and_unmute_the_network_topic(self) -> None:
-        with patch("proactive.tool_status", AsyncMock()), patch("proactive.REMINDERS_FILE", self.path):
+        with patch("jarvis.alerts.proactive.tool_status", AsyncMock()), patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path):
             for word in ("rede", "wifi", "aparelhos", "network"):
                 await configure_alerts(FakeRunContext(), "mute", word)
                 self.assertIn("network", proactive.load_state(self.path)["muted"], word)
@@ -429,7 +429,7 @@ class LookupNetworkTests(DeviceFileCase):
     def test_the_lookup_shows_names_and_marks_private_addresses(self) -> None:
         netwatch.observe(seen(ROUTER, TV, PHONE), at(19, 10), self.path)
         netwatch.update_device(TV[1], name="TV da sala", path=self.path)
-        with patch("osint.platform.system", return_value="Windows"):
+        with patch("jarvis.osint.osint.platform.system", return_value="Windows"):
             result = osint.lookup_network(
                 http=SimpleNamespace(get=self.no_internet),
                 run=arp(WINDOWS_ARP),
@@ -492,7 +492,7 @@ class RouteTests(DeviceFileCase):
         self.assertEqual(netwatch.load(self.path)["devices"][GUEST[1]]["name"], "")
 
     def test_a_paired_phone_cannot_reach_them_even_though_it_reaches_the_rest_of_the_eye(self) -> None:
-        from lan_access import DeviceRegistry
+        from jarvis.server.lan_access import DeviceRegistry
         from test_lan_access import PHONE_PEER, PHONE_URL
 
         pc = self.client(devices=DeviceRegistry(None))

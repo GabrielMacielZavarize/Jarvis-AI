@@ -7,10 +7,10 @@ import re
 import unittest
 from unittest.mock import patch
 
-from prompts import AGENT_INSTRUCTION, build_agent_instructions, build_feature_rules
-from settings import load_settings
-from tool_routing import GROUPS, ToolRouter
-from tools import build_tools
+from jarvis.core.prompts import AGENT_INSTRUCTION, build_agent_instructions, build_feature_rules
+from jarvis.core.settings import load_settings
+from jarvis.core.tool_routing import GROUPS, ToolRouter
+from jarvis.tools import build_tools
 
 BASE = {"GOOGLE_API_KEY": "test-key", "JARVIS_MEMORY_EMBEDDINGS": "false"}
 EVERYTHING = {
@@ -150,11 +150,11 @@ class WiringTests(unittest.TestCase):
         self.assertTrue(text.index("# Olho de Deus") < text.index("# Contexto do usuário"))
 
     def test_the_agent_gets_the_rules_of_its_session(self) -> None:
-        from backends import build_runtime
+        from jarvis.core.backends import build_runtime
 
         def instructions(env: dict[str, str]) -> str:
             async def build():
-                with patch("backends._monitor_layout", return_value=None):
+                with patch("jarvis.core.backends._monitor_layout", return_value=None):
                     return build_runtime(load_settings(env), load_vad=False)
 
             return asyncio.run(build()).agent.instructions

@@ -8,10 +8,10 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-import win_desktop
-from gesture_actions import DesktopActions, DryRunActions, GestureActionError, Target
-from gesture_engine import GestureMachine, State
-from gesture_map import (
+from jarvis.pc import win_desktop
+from jarvis.gestures.gesture_actions import DesktopActions, DryRunActions, GestureActionError, Target
+from jarvis.gestures.gesture_engine import GestureMachine, State
+from jarvis.gestures.gesture_map import (
     DesktopSnapshot,
     MapDrag,
     MapLayout,
@@ -28,9 +28,9 @@ from gesture_map import (
     virtual_bounds,
     window_at,
 )
-from gesture_overlay import OverlayView
-from gesture_panel import DesktopWatcher, GesturePanel, due_thumbnails
-from gestures import PANEL_CAMERA_WIDTH, GestureEngine, GestureService, voice_action
+from jarvis.gestures.gesture_overlay import OverlayView
+from jarvis.gestures.gesture_panel import DesktopWatcher, GesturePanel, due_thumbnails
+from jarvis.gestures.gestures import PANEL_CAMERA_WIDTH, GestureEngine, GestureService, voice_action
 from hand_fixtures import absent, end_of, hold, make_hand, move
 from test_gestures import FakeClock, FakeTracker, endless_frames, kinds, play, window
 from test_gestures import setUpModule, tearDownModule  # noqa: F401  (nada real no desktop)
@@ -381,8 +381,8 @@ class PanelGestureTests(unittest.TestCase):
 class MapDragTests(unittest.TestCase):
     def setUp(self) -> None:
         patches = [
-            patch("win_desktop.monitors", return_value=list(SCREENS)),
-            patch("gesture_actions._window_exists", return_value=True),
+            patch("jarvis.pc.win_desktop.monitors", return_value=list(SCREENS)),
+            patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
         ]
         for p in patches:
             p.start()
@@ -489,14 +489,14 @@ class MapDragTests(unittest.TestCase):
 class DropActionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.mocks = {
-            "monitors": patch("win_desktop.monitors", return_value=list(SCREENS)),
-            "exists": patch("gesture_actions._window_exists", return_value=True),
-            "zoomed": patch("gesture_actions._is_maximized", return_value=False),
-            "rect": patch("win_desktop.window_rect", return_value=(0, 1474, 960, 2602)),
-            "place": patch("win_desktop.place_window"),
-            "move": patch("win_desktop.move_to_monitor"),
-            "landed": patch("win_desktop.window_monitor", return_value=TOP),
-            "remember": patch("pc_control._remember_position"),
+            "monitors": patch("jarvis.pc.win_desktop.monitors", return_value=list(SCREENS)),
+            "exists": patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
+            "zoomed": patch("jarvis.gestures.gesture_actions._is_maximized", return_value=False),
+            "rect": patch("jarvis.pc.win_desktop.window_rect", return_value=(0, 1474, 960, 2602)),
+            "place": patch("jarvis.pc.win_desktop.place_window"),
+            "move": patch("jarvis.pc.win_desktop.move_to_monitor"),
+            "landed": patch("jarvis.pc.win_desktop.window_monitor", return_value=TOP),
+            "remember": patch("jarvis.pc.pc_control._remember_position"),
         }
         self.m = {name: p.start() for name, p in self.mocks.items()}
         for p in self.mocks.values():

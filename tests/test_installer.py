@@ -5,10 +5,10 @@ import subprocess
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import confirmation
-import installer
-from confirmation import spoken_digits
-from installer import (
+from jarvis.core import confirmation
+from jarvis.pc import installer
+from jarvis.core.confirmation import spoken_digits
+from jarvis.pc.installer import (
     PENDING_INSTALL_KEY,
     SEARCH_KEY,
     Package,
@@ -137,7 +137,7 @@ class CommandSafetyTests(unittest.TestCase):
                 self.assertFalse(is_valid_package_id(package_id, source))
 
     def test_install_command_is_fixed(self) -> None:
-        with patch("installer.shutil.which", return_value=WINGET):
+        with patch("jarvis.pc.installer.shutil.which", return_value=WINGET):
             command = install_command(VLC)
 
         self.assertEqual(
@@ -156,7 +156,7 @@ class CommandSafetyTests(unittest.TestCase):
         )
 
     def test_install_command_rejects_unvalidated_package(self) -> None:
-        with patch("installer.shutil.which", return_value=WINGET):
+        with patch("jarvis.pc.installer.shutil.which", return_value=WINGET):
             with self.assertRaises(installer.InstallError):
                 install_command(Package(name="x", id="--uninstall", version=None, source="winget"))
             with self.assertRaises(installer.InstallError):
@@ -169,8 +169,8 @@ class CommandSafetyTests(unittest.TestCase):
             0x8A15010C: (False, "cancelada"),
         }
         for code, (ok, text) in cases.items():
-            with self.subTest(code=hex(code)), patch("installer.shutil.which", return_value=WINGET), patch(
-                "installer.subprocess.run", return_value=completed("", code)
+            with self.subTest(code=hex(code)), patch("jarvis.pc.installer.shutil.which", return_value=WINGET), patch(
+                "jarvis.pc.installer.subprocess.run", return_value=completed("", code)
             ):
                 result = run_install(VLC)
                 self.assertEqual(result.ok, ok)
@@ -178,8 +178,8 @@ class CommandSafetyTests(unittest.TestCase):
 
     def test_run_install_reports_unknown_failure_with_last_line(self) -> None:
         output = "Found VLC media player [VideoLAN.VLC]\r\nInstaller failed with exit code: 1603\r\n"
-        with patch("installer.shutil.which", return_value=WINGET), patch(
-            "installer.subprocess.run", return_value=completed(output, 0x8A150006)
+        with patch("jarvis.pc.installer.shutil.which", return_value=WINGET), patch(
+            "jarvis.pc.installer.subprocess.run", return_value=completed(output, 0x8A150006)
         ):
             result = run_install(VLC)
 
@@ -188,7 +188,7 @@ class CommandSafetyTests(unittest.TestCase):
         self.assertIn("Installer failed with exit code: 1603", result.message)
 
     def test_missing_winget_is_reported(self) -> None:
-        with patch("installer.shutil.which", return_value=None):
+        with patch("jarvis.pc.installer.shutil.which", return_value=None):
             with self.assertRaises(installer.InstallError) as raised:
                 install_command(VLC)
         self.assertIn("winget não está disponível", str(raised.exception))
@@ -200,8 +200,8 @@ class InstallToolTests(unittest.IsolatedAsyncioTestCase):
         for patcher in (
             patch.object(confirmation, "CONFIRMATION_WAIT_SECONDS", 0.05),
             patch.object(confirmation, "CONFIRMATION_POLL_SECONDS", 0.01),
-            patch("installer.shutil.which", return_value=WINGET),
-            patch("installer.show_card", self.show_card),
+            patch("jarvis.pc.installer.shutil.which", return_value=WINGET),
+            patch("jarvis.pc.installer.show_card", self.show_card),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -213,14 +213,14 @@ class InstallToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def _search_and_prepare(self, context: FakeRunContext) -> str:
         run = fake_winget({"winget": completed(WINGET_VLC), "msstore": completed(MSSTORE_VLC)})
-        with patch("installer.subprocess.run", run):
+        with patch("jarvis.pc.installer.subprocess.run", run):
             await search_apps(context, query="VLC")
         await prepare_app_install(context, package_id="VideoLAN.VLC", source="winget")
         return context.userdata[PENDING_INSTALL_KEY]["code"]
 
     async def _confirm(self, context: FakeRunContext, heard: str, code: str, run: MagicMock) -> str:
         context.session.history = FakeHistory([FakeMessage(role="user", text_content=heard)])
-        with patch("installer.subprocess.run", run):
+        with patch("jarvis.pc.installer.subprocess.run", run):
             result = await confirm_app_install(context, code=code)
             await asyncio.gather(*installer._INSTALL_TASKS)
         return result
@@ -229,7 +229,7 @@ class InstallToolTests(unittest.IsolatedAsyncioTestCase):
         context = self.context()
         run = fake_winget({"winget": completed(WINGET_VLC), "msstore": completed(MSSTORE_VLC)})
 
-        with patch("installer.subprocess.run", run):
+        with patch("jarvis.pc.installer.subprocess.run", run):
             result = await search_apps(context, query="VLC")
 
         self.assertIn("1. VLC media player — ID VideoLAN.VLC, versão 3.0.24, fonte winget", result)
@@ -246,7 +246,7 @@ class InstallToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_rejects_odd_queries_without_running_winget(self) -> None:
         run = MagicMock()
-        with patch("installer.subprocess.run", run):
+        with patch("jarvis.pc.installer.subprocess.run", run):
             for query in ("--uninstall vlc", "vlc; calc", "vlc | del", ""):
                 with self.subTest(query=query):
                     result = await search_apps(self.context(), query=query)
@@ -254,7 +254,7 @@ class InstallToolTests(unittest.IsolatedAsyncioTestCase):
         run.assert_not_called()
 
     async def test_search_with_no_results(self) -> None:
-        with patch("installer.subprocess.run", fake_winget({})):
+        with patch("jarvis.pc.installer.subprocess.run", fake_winget({})):
             result = await search_apps(self.context(), query="zzzznotapp")
         self.assertIn("Nenhum aplicativo encontrado", result)
 
@@ -370,8 +370,8 @@ class InstallToolTests(unittest.IsolatedAsyncioTestCase):
 
 class InstallerRegistrationTests(unittest.TestCase):
     def test_tools_are_opt_in(self) -> None:
-        from settings import load_settings
-        from tools import build_tools
+        from jarvis.core.settings import load_settings
+        from jarvis.tools import build_tools
 
         base = [tool.__name__ for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k"}))]
         enabled = [

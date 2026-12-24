@@ -14,8 +14,8 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 from fastapi.testclient import TestClient
 
-import offline_mode
-from offline_mode import (
+from jarvis.voice import offline_mode
+from jarvis.voice.offline_mode import (
     ConnectivityMonitor,
     HudOnlyVoice,
     LocalAssistant,
@@ -30,10 +30,10 @@ from offline_mode import (
     pick_voice,
     probe_hosts,
 )
-from focus import FocusSession
-from server import create_app
-from settings import Settings, SettingsError, load_settings
-from wake_hub import WakeHub
+from jarvis.day.focus import FocusSession
+from jarvis.server.server import create_app
+from jarvis.core.settings import Settings, SettingsError, load_settings
+from jarvis.voice.wake_hub import WakeHub
 
 FRAME = 1280
 LIVEKIT_ENV = {
@@ -258,7 +258,7 @@ class AssistantTests(unittest.TestCase):
     def test_known_command_runs_through_the_same_tool_and_is_spoken(self) -> None:
         voice = FakeVoice()
         assistant = self.assistant("Jarvis, volume trinta", voice)
-        with patch("pc_control.change_volume", return_value=30) as change:
+        with patch("jarvis.pc.pc_control.change_volume", return_value=30) as change:
             exchange = asyncio.run(assistant.turn(PC_ON))
         change.assert_called_once_with("set", 30)
         self.assertEqual(voice.said, ["Volume em 30%."])
@@ -291,7 +291,7 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(voice.said, [])
 
     def test_without_a_voice_the_reply_stays_on_the_hud(self) -> None:
-        with patch("pc_control.press_media_key"):
+        with patch("jarvis.pc.pc_control.press_media_key"):
             exchange = asyncio.run(self.assistant("pausa a música", FakeVoice(works=False)).turn(PC_ON))
         self.assertEqual(exchange.reply, "Pausado.")
         self.assertFalse(exchange.spoken)
@@ -331,7 +331,7 @@ class OfflineModeTests(unittest.TestCase):
 
         async def scenario() -> list[bool]:
             seen: list[bool] = []
-            with patch("offline_mode.PROBE_OFFLINE_S", 0.01), patch("offline_mode.PROBE_ONLINE_S", 0.01):
+            with patch("jarvis.voice.offline_mode.PROBE_OFFLINE_S", 0.01), patch("jarvis.voice.offline_mode.PROBE_ONLINE_S", 0.01):
                 task = asyncio.create_task(mode.run_forever())
                 await asyncio.sleep(0.05)
                 seen.append(mode.active())
@@ -416,7 +416,7 @@ class ServerTests(unittest.TestCase):
         hub: WakeHub = app.state.wake_hub
         mode._set_busy = assistant.set_busy = lambda busy: setattr(hub, "local_busy", busy)
 
-        with TestClient(app, base_url="http://127.0.0.1:8000") as client, patch("pc_control.change_volume", return_value=30):
+        with TestClient(app, base_url="http://127.0.0.1:8000") as client, patch("jarvis.pc.pc_control.change_volume", return_value=30):
             hub.connect(TAB)
             deadline = time.monotonic() + 10
             while not mode.active() and time.monotonic() < deadline:

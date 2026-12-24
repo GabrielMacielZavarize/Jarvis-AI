@@ -15,8 +15,8 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from camera import CameraHub
-from lan_access import (
+from jarvis.vision.camera import CameraHub
+from jarvis.server.lan_access import (
     CODE_TTL_S,
     COOKIE_NAME,
     MAX_CODE_ATTEMPTS,
@@ -25,9 +25,9 @@ from lan_access import (
     ensure_certificates,
     is_loopback_peer,
 )
-from server import create_app
+from jarvis.server.server import create_app
 from tests.test_camera import FakeFactory
-from wake_hub import WakeHub
+from jarvis.voice.wake_hub import WakeHub
 
 LOCAL = "http://127.0.0.1:8000"
 PHONE_URL = "https://192.168.0.5:8000"

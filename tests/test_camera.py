@@ -9,9 +9,9 @@ from unittest.mock import patch
 import numpy as np
 from fastapi.testclient import TestClient
 
-import camera
-from camera import CameraError, CameraHub, pick_camera
-from server import CAMERA_TOOL_NAMES, DIARY_TOOL_NAMES, OSINT_TOOL_NAMES, DAY_TOOL_NAMES, MEMORY_TOOL_NAMES, ROUTINE_TOOL_NAMES, TOOL_NAMES, create_app
+from jarvis.vision import camera
+from jarvis.vision.camera import CameraError, CameraHub, pick_camera
+from jarvis.server.server import CAMERA_TOOL_NAMES, DIARY_TOOL_NAMES, OSINT_TOOL_NAMES, DAY_TOOL_NAMES, MEMORY_TOOL_NAMES, ROUTINE_TOOL_NAMES, TOOL_NAMES, create_app
 
 LOCAL = "http://127.0.0.1:8000"
 
@@ -228,12 +228,12 @@ class CameraHubTests(unittest.TestCase):
             self.assertIs(self.hub.jpeg_of(frame, same_seq, 70), data)
 
     def test_default_source_respects_the_env_flag(self) -> None:
-        with patch.dict(os.environ, {"JARVIS_ENABLE_CAMERA": "false"}), patch("camera.open_camera") as open_camera:
+        with patch.dict(os.environ, {"JARVIS_ENABLE_CAMERA": "false"}), patch("jarvis.vision.camera.open_camera") as open_camera:
             with self.assertRaisesRegex(CameraError, "JARVIS_ENABLE_CAMERA=true"):
                 camera._default_source()
             open_camera.assert_not_called()
         with patch.dict(os.environ, {"JARVIS_ENABLE_CAMERA": "true", "JARVIS_CAMERA": "FHD"}), patch(
-            "camera.open_camera"
+            "jarvis.vision.camera.open_camera"
         ) as open_camera:
             camera._default_source()
             open_camera.assert_called_once_with("FHD")

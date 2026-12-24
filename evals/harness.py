@@ -373,7 +373,7 @@ MCP_EXAMPLE = ROOT / "mcp.example.json"
 @functools.cache
 def mcp_servers() -> dict[str, Any]:
     """Os servidores do mcp.example.json com ferramentas liberadas, pelo nome (o prefixo das ferramentas)."""
-    import mcp_client
+    from jarvis.integrations import mcp_client
 
     return {config.name: config for config in mcp_client.load_servers(MCP_EXAMPLE) if config.allowed}
 
@@ -392,7 +392,7 @@ def is_action(name: str) -> bool:
         return False
     split = mcp_split(name)
     if split is not None:
-        from mcp_client import is_read_only
+        from jarvis.integrations.mcp_client import is_read_only
 
         return not is_read_only(split[1])
     return True
@@ -485,7 +485,7 @@ class _FakeMCPInner:
 
 def fake_mcp_tools() -> list[Any]:
     """mcp_status, confirmar/cancelar e um IntegrationToolset por servidor do exemplo que tem ferramentas."""
-    import mcp_client
+    from jarvis.integrations import mcp_client
 
     tools: list[Any] = [mcp_client.mcp_status, mcp_client.confirm_mcp_action, mcp_client.cancel_mcp_action]
     for config in mcp_servers().values():
@@ -524,7 +524,7 @@ class Agent:
         return tools
 
     def declared(self) -> set[str]:
-        from tool_routing import tool_name
+        from jarvis.core.tool_routing import tool_name
 
         names: set[str] = set()
         for tool in self.session_tools:
@@ -592,14 +592,14 @@ async def build_agent(
     api_key: str | None = None,
 ) -> Agent:
     """O agente como o build_runtime monta, com todas as ferramentas e o contexto fixo dos casos."""
-    import mcp_client
-    import memory
-    import routines
-    from personas import PERSONAS
-    from prompts import build_agent_instructions, build_feature_rules
-    from settings import load_settings
-    from tool_routing import route_tools, tool_name
-    from tools import build_tools
+    from jarvis.integrations import mcp_client
+    from jarvis.memory import memory
+    from jarvis.alerts import routines
+    from jarvis.core.personas import PERSONAS
+    from jarvis.core.prompts import build_agent_instructions, build_feature_rules
+    from jarvis.core.settings import load_settings
+    from jarvis.core.tool_routing import route_tools, tool_name
+    from jarvis.tools import build_tools
 
     context = context or {}
     if persona not in PERSONAS:
@@ -668,7 +668,7 @@ class GeminiModel:
     """O Gemini de verdade: Live (como na conversa, com texto no lugar da voz) ou generate_content."""
 
     def __init__(self, name: str, api_key: str, *, temperature: float = 0.8, timeout: float = CASE_TIMEOUT_S) -> None:
-        from settings import _is_google_live_model
+        from jarvis.core.settings import _is_google_live_model
 
         self.name = name
         self.live = _is_google_live_model(name)
@@ -682,7 +682,7 @@ class GeminiModel:
             from google import genai
             from google.genai import types
 
-            from backends import GEMINI_LIVE_API_VERSION
+            from jarvis.core.backends import GEMINI_LIVE_API_VERSION
 
             self._client = genai.Client(api_key=self._api_key, http_options=types.HttpOptions(api_version=GEMINI_LIVE_API_VERSION))
         return self._client
@@ -694,7 +694,7 @@ class GeminiModel:
     async def _live(self, agent: Agent, case: Case, execute: Execute, max_rounds: int) -> str:
         from google.genai import types
 
-        from personas import PERSONAS
+        from jarvis.core.personas import PERSONAS
 
         config = types.LiveConnectConfig(
             response_modalities=[types.Modality.AUDIO],
@@ -879,7 +879,7 @@ def answer_key_calls(agent: Agent, case: Case) -> list[tuple[str, dict[str, Any]
 
 
 def _member_names(members: list[Any]) -> set[str]:
-    from tool_routing import tool_name
+    from jarvis.core.tool_routing import tool_name
 
     names: set[str] = set()
     for member in members:
@@ -946,7 +946,7 @@ def retry_delay(error: BaseException) -> float | None:
 
 
 def is_daily_quota(error: BaseException) -> bool:
-    from model_pool import cooldown_until
+    from jarvis.core.model_pool import cooldown_until
 
     now = time.time()
     return cooldown_until("quota", str(error), now) - now > 3600
@@ -960,7 +960,7 @@ async def with_quota(
     notify: Callable[[str], None] | None = None,
 ) -> tuple[Any, int]:
     """Roda ``action``; no 429 (e na sobrecarga) espera e tenta de novo. (resultado, tentativas)."""
-    from model_pool import classify_failure
+    from jarvis.core.model_pool import classify_failure
 
     for attempt in range(1, attempts + 1):
         try:
@@ -1046,7 +1046,7 @@ def _as_tool_output(name: str, text: str) -> str:
     split = mcp_split(name)
     if split is None:
         return text
-    from mcp_client import as_data
+    from jarvis.integrations.mcp_client import as_data
 
     return as_data(split[0], split[1], text)
 

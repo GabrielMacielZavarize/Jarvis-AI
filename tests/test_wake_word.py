@@ -12,9 +12,9 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-import wake_hub
-import wake_word
-from wake_word import (
+from jarvis.voice import wake_hub
+from jarvis.voice import wake_word
+from jarvis.voice.wake_word import (
     REARM_DELAY_S,
     RETRY_DELAY_S,
     SILENT_AFTER_S,
@@ -437,7 +437,7 @@ class CommandLineTests(unittest.TestCase):
         error = ImportError("No module named 'openwakeword'", name="openwakeword")
         with (
             patch.dict("os.environ", {"GOOGLE_API_KEY": "x"}, clear=True),
-            patch("wake_word.load_model", side_effect=error),
+            patch("jarvis.voice.wake_word.load_model", side_effect=error),
             patch("builtins.print") as printed,
         ):
             code = wake_word.main([])
@@ -450,8 +450,8 @@ class CommandLineTests(unittest.TestCase):
         model = FakeModel([], words=("jarvis", "friday"))
         with (
             patch.dict("os.environ", env, clear=True),
-            patch("wake_word.load_model", return_value=model) as load,
-            patch("wake_word.run") as loop,
+            patch("jarvis.voice.wake_word.load_model", return_value=model) as load,
+            patch("jarvis.voice.wake_word.run") as loop,
             patch("builtins.print") as printed,
         ):
             self.assertEqual(wake_word.main([]), 0)

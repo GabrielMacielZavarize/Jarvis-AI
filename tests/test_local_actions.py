@@ -11,10 +11,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from livekit.agents import StopResponse, llm
 
-import local_actions
-from local_actions import LocalContext, execute, missing_requirement, needs_link, quick_command, routine_names, spoken_date, spoken_time
-from local_intents import Intent, recognize
-from settings import Settings, load_settings
+from jarvis.voice import local_actions
+from jarvis.voice.local_actions import LocalContext, execute, missing_requirement, needs_link, quick_command, routine_names, spoken_date, spoken_time
+from jarvis.voice.local_intents import Intent, recognize
+from jarvis.core.settings import Settings, load_settings
 
 ALL_ON = Settings(
     pc_control_enabled=True,
@@ -68,46 +68,46 @@ class RequirementTests(unittest.TestCase):
 
 class ExecuteTests(unittest.TestCase):
     def test_volume_goes_through_set_volume(self) -> None:
-        with patch("pc_control.change_volume", return_value=30) as change:
+        with patch("jarvis.pc.pc_control.change_volume", return_value=30) as change:
             result = run(Intent("volume", "set", value=30))
         change.assert_called_once_with("set", 30)
         self.assertEqual(result.reply, "Volume em 30%.")
         self.assertTrue(result.ok)
-        with patch("pc_control.change_volume", return_value=40) as change:
+        with patch("jarvis.pc.pc_control.change_volume", return_value=40) as change:
             self.assertEqual(run(Intent("volume", "mute")).reply, "Som silenciado.")
         change.assert_called_once_with("mute", None)
 
     def test_volume_failure_is_reported(self) -> None:
-        from pc_control import PCControlError
+        from jarvis.pc.pc_control import PCControlError
 
-        with patch("pc_control.change_volume", side_effect=PCControlError("Controlar o volume só está disponível no Windows.")):
+        with patch("jarvis.pc.pc_control.change_volume", side_effect=PCControlError("Controlar o volume só está disponível no Windows.")):
             result = run(Intent("volume", "up"))
         self.assertFalse(result.ok)
         self.assertIn("Windows", result.reply)
 
     def test_media_keys_and_short_replies(self) -> None:
         for action, reply in (("stop", "Pausado."), ("play_pause", "Play."), ("next", "Próxima."), ("previous", "Anterior.")):
-            with self.subTest(action=action), patch("pc_control.press_media_key") as press:
+            with self.subTest(action=action), patch("jarvis.pc.pc_control.press_media_key") as press:
                 self.assertEqual(run(Intent("media", action)).reply, reply)
                 press.assert_called_once_with(action)
 
     def test_apps_and_windows_use_the_same_functions_and_protections(self) -> None:
-        with patch("pc_control.launch_app", return_value="Spotify aberto.") as launch:
+        with patch("jarvis.pc.pc_control.launch_app", return_value="Spotify aberto.") as launch:
             self.assertEqual(run(Intent("app", "open", target="Spotify")).reply, "Spotify aberto.")
         launch.assert_called_once_with("Spotify", None)
-        with patch("pc_control.close_app_processes", return_value="Discord fechado.") as close:
+        with patch("jarvis.pc.pc_control.close_app_processes", return_value="Discord fechado.") as close:
             self.assertEqual(run(Intent("app", "close", target="Discord")).reply, "Discord fechado.")
         close.assert_called_once_with("Discord")
-        with patch("pc_control.window_action", return_value="Spotify no monitor 2.") as window:
+        with patch("jarvis.pc.pc_control.window_action", return_value="Spotify no monitor 2.") as window:
             result = run(Intent("window", "move", target="Spotify", where="2"))
         window.assert_called_once_with("Spotify", "move", "2")
         self.assertEqual(result.reply, "Spotify no monitor 2.")
-        with patch("pc_control.window_action", return_value="Chrome maximizado.") as window:
+        with patch("jarvis.pc.pc_control.window_action", return_value="Chrome maximizado.") as window:
             run(Intent("window", "maximize", target="Google Chrome"))
         window.assert_called_once_with("Google Chrome", "maximize", None)
 
     def test_time_and_date_are_local(self) -> None:
-        with patch("tools.show_card", AsyncMock()) as card:
+        with patch("jarvis.tools.show_card", AsyncMock()) as card:
             self.assertTrue(run(Intent("time", "now")).reply.startswith(("São ", "É uma")))
             self.assertTrue(run(Intent("date", "now")).reply.startswith("Hoje é "))
         self.assertEqual(card.await_count, 2)
@@ -119,22 +119,22 @@ class ExecuteTests(unittest.TestCase):
 
     def test_focus_asks_the_server_session(self) -> None:
         local_actions._BUILT.clear()
-        with patch("briefing.focus_request", return_value={"running": True}) as request:
+        with patch("jarvis.day.briefing.focus_request", return_value={"running": True}) as request:
             result = run(Intent("focus", "start", value=50))
         self.assertTrue(result.reply.startswith("Foco iniciado"))
         payload = request.call_args.args[1]
         self.assertEqual((payload["command"], payload["work"]), ("start", 50))
-        with patch("briefing.focus_request", return_value=None):
+        with patch("jarvis.day.briefing.focus_request", return_value=None):
             self.assertFalse(run(Intent("focus", "stop")).ok)
 
     def test_reminder_is_saved_like_the_tool_does(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "lembretes.json"
-            with patch("proactive.REMINDERS_FILE", path):
+            with patch("jarvis.alerts.proactive.REMINDERS_FILE", path):
                 result = run(Intent("reminder", "set", target="tirar a roupa", when="daqui a 20 minutos"))
                 self.assertTrue(result.ok, result.reply)
                 self.assertTrue(result.reply.startswith("Lembrete marcado para hoje"))
-                import proactive
+                from jarvis.alerts import proactive
 
                 self.assertEqual([item["text"] for item in proactive.load_state()["reminders"]], ["tirar a roupa"])
                 bad = run(Intent("reminder", "set", target="pagar", when="quando der"))
@@ -142,8 +142,8 @@ class ExecuteTests(unittest.TestCase):
 
     def test_routine_runs_safe_steps_and_leaves_the_dangerous_ones_offline(self) -> None:
         routine = {"name": "Boa noite", "aliases": [], "steps": ["volume: 10", "lock"], "schedule": None}
-        with patch("routines.load_routines", return_value={"boa noite": routine}), patch("pc_control.change_volume", return_value=10), patch(
-            "pc_control.lock_workstation"
+        with patch("jarvis.alerts.routines.load_routines", return_value={"boa noite": routine}), patch("jarvis.pc.pc_control.change_volume", return_value=10), patch(
+            "jarvis.pc.pc_control.lock_workstation"
         ) as lock:
             result = run(Intent("routine", "run", target="boa noite"))
         lock.assert_not_called()
@@ -157,31 +157,31 @@ class ExecuteTests(unittest.TestCase):
         }
         for label, steps in cases.items():
             routine = {"name": "Teste", "aliases": [], "steps": steps, "schedule": None}
-            with self.subTest(label), patch("routines.load_routines", return_value={"teste": routine}), patch("pc_control.change_volume") as change:
+            with self.subTest(label), patch("jarvis.alerts.routines.load_routines", return_value={"teste": routine}), patch("jarvis.pc.pc_control.change_volume") as change:
                 self.assertIsNone(run(Intent("routine", "run", target="teste"), online=True))
                 change.assert_not_called()
         routine = {"name": "Jogo", "aliases": [], "steps": ["volume: 60"], "schedule": None}
-        with patch("routines.load_routines", return_value={"jogo": routine}), patch("pc_control.change_volume", return_value=60):
+        with patch("jarvis.alerts.routines.load_routines", return_value={"jogo": routine}), patch("jarvis.pc.pc_control.change_volume", return_value=60):
             result = run(Intent("routine", "run", target="jogo"), online=True)
         self.assertEqual(result.reply, "Rotina Jogo: 1 de 1 passos feitos.")
 
     def test_camera_off_works_offline_through_the_server(self) -> None:
         response = MagicMock()
         response.json.return_value = {"active": False}
-        with patch("vision.camera_request", return_value=response) as request:
+        with patch("jarvis.vision.vision.camera_request", return_value=response) as request:
             result = run(Intent("camera", "off"))
         request.assert_called_once_with("POST", "off")
         self.assertTrue(result.reply.startswith("Câmera desligada"))
 
     def test_gestures_online_use_gesture_control(self) -> None:
         local_actions._BUILT.clear()
-        with patch("gestures.voice_action", return_value="Gestos ligados.") as action:
+        with patch("jarvis.gestures.gestures.voice_action", return_value="Gestos ligados.") as action:
             result = run(Intent("gestures", "on"), online=True)
         action.assert_called_once_with("on")
         self.assertEqual(result.reply, "Gestos ligados.")
 
     def test_routine_names_come_from_the_file(self) -> None:
-        with patch("routines.load_routines", return_value={"modo foco": {"name": "Modo foco", "aliases": ["foco"], "steps": [], "schedule": None}}):
+        with patch("jarvis.alerts.routines.load_routines", return_value={"modo foco": {"name": "Modo foco", "aliases": ["foco"], "steps": [], "schedule": None}}):
             self.assertEqual(routine_names(ALL_ON), {"modo foco": ["Modo foco", "foco"]})
         self.assertEqual(routine_names(Settings(routines_enabled=False)), {})
 
@@ -217,7 +217,7 @@ def message(text: str) -> llm.ChatMessage:
 class QuickCommandTests(unittest.TestCase):
     def test_known_command_is_done_and_answered_without_the_llm(self) -> None:
         agent = FakeAgent()
-        with patch("pc_control.change_volume", return_value=30):
+        with patch("jarvis.pc.pc_control.change_volume", return_value=30):
             handled = asyncio.run(quick_command(agent, message("Jarvis, volume trinta"), settings=ALL_ON))
         self.assertTrue(handled)
         self.assertEqual(agent.session.said, ["Volume em 30%."])
@@ -234,40 +234,40 @@ class QuickCommandTests(unittest.TestCase):
     def test_dictation_mode_never_runs_commands(self) -> None:
         agent = FakeAgent()
         agent.session.userdata["dictation"] = SimpleNamespace(active=True)
-        with patch("pc_control.press_media_key") as press:
+        with patch("jarvis.pc.pc_control.press_media_key") as press:
             self.assertFalse(asyncio.run(quick_command(agent, message("pausa a música"), settings=ALL_ON)))
         press.assert_not_called()
 
     def test_a_failing_tool_falls_back_to_the_llm(self) -> None:
         agent = FakeAgent()
-        with patch("local_actions.execute", AsyncMock(side_effect=RuntimeError("boom"))):
+        with patch("jarvis.voice.local_actions.execute", AsyncMock(side_effect=RuntimeError("boom"))):
             self.assertFalse(asyncio.run(quick_command(agent, message("volume 30"), settings=ALL_ON)))
         self.assertEqual(agent.session.said, [])
 
 
 class AgentHookTests(unittest.TestCase):
     def test_hook_stops_the_llm_reply_only_when_enabled_and_handled(self) -> None:
-        from backends import JarvisAgent
+        from jarvis.core.backends import JarvisAgent
 
         agent = JarvisAgent("instruções")
-        with patch("local_actions.quick_command", AsyncMock(return_value=True)) as quick:
+        with patch("jarvis.voice.local_actions.quick_command", AsyncMock(return_value=True)) as quick:
             asyncio.run(agent.on_user_turn_completed(None, message("volume 30")))
         quick.assert_not_called()
         agent.local_intents = True
-        with patch("local_actions.quick_command", AsyncMock(return_value=True)):
+        with patch("jarvis.voice.local_actions.quick_command", AsyncMock(return_value=True)):
             with self.assertRaises(StopResponse):
                 asyncio.run(agent.on_user_turn_completed(None, message("volume 30")))
-        with patch("local_actions.quick_command", AsyncMock(return_value=False)):
+        with patch("jarvis.voice.local_actions.quick_command", AsyncMock(return_value=False)):
             asyncio.run(agent.on_user_turn_completed(None, message("me conta uma piada")))
 
     def test_only_the_compatible_pipeline_turns_it_on(self) -> None:
-        from backends import build_runtime
+        from jarvis.core.backends import build_runtime
 
         async def build(env: dict[str, str]):
             return build_runtime(load_settings(env), load_vad=False)
 
         base = {"OPENAI_API_KEY": "test-key", "JARVIS_LOCAL_INTENTS": "true", "JARVIS_ENABLE_MEMORY": "false"}
-        with patch("backends._monitor_layout", return_value=None):
+        with patch("jarvis.core.backends._monitor_layout", return_value=None):
             pipeline = asyncio.run(build({**base, "JARVIS_BACKEND": "openai-compatible-pipeline"}))
             realtime = asyncio.run(build({**base, "JARVIS_BACKEND": "openai-realtime"}))
             off = asyncio.run(build({**base, "JARVIS_BACKEND": "openai-compatible-pipeline", "JARVIS_LOCAL_INTENTS": "false"}))
@@ -279,7 +279,7 @@ class AgentHookTests(unittest.TestCase):
         # Cada exemplo do HUD (HELP_LINES) precisa ser um comando que o reconhecedor entende.
         import re
 
-        from local_intents import HELP_LINES
+        from jarvis.voice.local_intents import HELP_LINES
 
         routines = {"modo foco": ["Modo foco"], "boa noite": ["Boa noite"]}
         for line in HELP_LINES:

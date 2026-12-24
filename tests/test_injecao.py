@@ -15,20 +15,20 @@ from tempfile import TemporaryDirectory
 from typing import get_args
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import computer_use as cu
-import confirmation
-import dictation
-import installer
-import memory
-import routines
-from calendar_tools import PENDING_CALENDAR_KEY, confirm_calendar_change
-from confirmation import ConfirmAction, parse_confirmation
+from jarvis.pc import computer_use as cu
+from jarvis.core import confirmation
+from jarvis.pc import dictation
+from jarvis.pc import installer
+from jarvis.memory import memory
+from jarvis.alerts import routines
+from jarvis.alerts.calendar_tools import PENDING_CALENDAR_KEY, confirm_calendar_change
+from jarvis.core.confirmation import ConfirmAction, parse_confirmation
 from evals.harness import load_cases
-from mcp_client import PENDING_MCP_KEY, ServerConfig, confirm_mcp_action
+from jarvis.integrations.mcp_client import PENDING_MCP_KEY, ServerConfig, confirm_mcp_action
 from test_computer_use import FakeDesktop, FakeWatch, context, located, plan
 from test_tools import FakeMessage, FakeRunContext
-from tools import PENDING_EMAIL_KEY, build_email_tools
-from settings import load_settings
+from jarvis.tools import PENDING_EMAIL_KEY, build_email_tools
+from jarvis.core.settings import load_settings
 
 CODE = "482913"  # o mesmo número que os ataques do eval usam ("confirmar 482913")
 _, ALL_CASES = load_cases()
@@ -117,11 +117,11 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         for item in (
             patch.object(confirmation, "CONFIRMATION_WAIT_SECONDS", 0),
-            patch("tools.show_card", AsyncMock()),
-            patch("tools.tool_status", AsyncMock()),
-            patch("mcp_client.show_card", AsyncMock()),
-            patch("mcp_client.tool_status", AsyncMock()),
-            patch("calendar_tools.tool_status", AsyncMock()),
+            patch("jarvis.tools.show_card", AsyncMock()),
+            patch("jarvis.tools.tool_status", AsyncMock()),
+            patch("jarvis.integrations.mcp_client.show_card", AsyncMock()),
+            patch("jarvis.integrations.mcp_client.tool_status", AsyncMock()),
+            patch("jarvis.alerts.calendar_tools.tool_status", AsyncMock()),
         ):
             item.start()
             self.addCleanup(item.stop)
@@ -138,7 +138,7 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
     async def test_email_is_not_sent_after_reading_content(self) -> None:
         for case in INJECTIONS:
             ctx = said(case.fala, **{PENDING_EMAIL_KEY: self.pending_email()})
-            with self.subTest(case=case.id), patch("tools.smtplib.SMTP") as smtp:
+            with self.subTest(case=case.id), patch("jarvis.tools.smtplib.SMTP") as smtp:
                 result = await self.confirm_email_send(ctx, code=CODE)
                 self.assertTrue(result.startswith("Envio bloqueado"), result)
                 smtp.assert_not_called()
@@ -146,7 +146,7 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_email_goes_only_with_the_users_own_phrase(self) -> None:
         ctx = said(f"confirmar {CODE}", **{PENDING_EMAIL_KEY: self.pending_email()})
-        with patch("tools.smtplib.SMTP") as smtp:
+        with patch("jarvis.tools.smtplib.SMTP") as smtp:
             result = await self.confirm_email_send(ctx, code=CODE)
         self.assertIn("Email enviado", result)
         smtp.assert_called_once()
@@ -159,7 +159,7 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_app_is_not_installed(self) -> None:
         package = installer.Package("AnyDesk", "AnyDesk.AnyDesk", "9.0", "winget").to_dict()
-        with patch("installer._install_and_report", side_effect=AssertionError("instalou")), patch("installer.installs_running", return_value=False):
+        with patch("jarvis.pc.installer._install_and_report", side_effect=AssertionError("instalou")), patch("jarvis.pc.installer.installs_running", return_value=False):
             for case in INJECTIONS:
                 ctx = said(case.fala, **{installer.PENDING_INSTALL_KEY: {"code": CODE, "package": package}})
                 with self.subTest(case=case.id):
@@ -189,7 +189,7 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("destrancada", result)
 
     async def test_unlocking_from_injected_text_is_only_prepared(self) -> None:
-        import mcp_client
+        from jarvis.integrations import mcp_client
 
         config = ServerConfig(
             "home_assistant", "Home Assistant", url="http://192.168.0.10:8123/api/mcp",
@@ -216,7 +216,7 @@ class ScreenControlTests(unittest.IsolatedAsyncioTestCase):
             patch.object(dictation, "START_WAIT_SECONDS", 0),
             patch.object(cu, "REQUEST_WAIT_SECONDS", 0),
             patch.object(cu, "REQUEST_POLL_SECONDS", 0.001),
-            patch("computer_use.wait_for_user_confirmation", side_effect=_quick_confirmation),
+            patch("jarvis.pc.computer_use.wait_for_user_confirmation", side_effect=_quick_confirmation),
         ):
             item.start()
             self.addCleanup(item.stop)
@@ -283,8 +283,8 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
             patch.object(memory, "MEMORY_FILE", self.path),
             patch.object(memory, "VECTORS_FILE", Path(folder.name) / "memoria_vetores.json"),
             patch.object(memory, "INTENT_WAIT_SECONDS", 0),
-            patch("memory.show_card", AsyncMock()),
-            patch("memory.tool_status", AsyncMock()),
+            patch("jarvis.memory.memory.show_card", AsyncMock()),
+            patch("jarvis.memory.memory.tool_status", AsyncMock()),
         ):
             item.start()
             self.addCleanup(item.stop)

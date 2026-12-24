@@ -1,6 +1,6 @@
 import unittest
 
-from settings import SettingsError, load_settings
+from jarvis.core.settings import SettingsError, load_settings
 
 
 class OsintSettingsTests(unittest.TestCase):

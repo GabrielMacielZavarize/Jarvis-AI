@@ -6,8 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-import mcp_client
-from mcp_client import (
+from jarvis.integrations import mcp_client
+from jarvis.integrations.mcp_client import (
     PENDING_MCP_KEY,
     STATES,
     IntegrationToolset,
@@ -86,9 +86,9 @@ class HomeConfigTests(unittest.TestCase):
 class HomeToolsetTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         for item in (
-            patch("mcp_client.show_card", AsyncMock()),
-            patch("mcp_client.tool_status", AsyncMock()),
-            patch("confirmation.CONFIRMATION_WAIT_SECONDS", 0),
+            patch("jarvis.integrations.mcp_client.show_card", AsyncMock()),
+            patch("jarvis.integrations.mcp_client.tool_status", AsyncMock()),
+            patch("jarvis.core.confirmation.CONFIRMATION_WAIT_SECONDS", 0),
         ):
             item.start()
             self.addCleanup(item.stop)
@@ -137,7 +137,7 @@ class FakeHomeAssistantTests(unittest.IsolatedAsyncioTestCase):
     """The Home Assistant tools over stdio (tests/mcp_fake_home_assistant.py), through the livekit client."""
 
     def setUp(self) -> None:
-        for item in (patch("mcp_client.show_card", AsyncMock()), patch("mcp_client.tool_status", AsyncMock())):
+        for item in (patch("jarvis.integrations.mcp_client.show_card", AsyncMock()), patch("jarvis.integrations.mcp_client.tool_status", AsyncMock())):
             item.start()
             self.addCleanup(item.stop)
         self.settings = SimpleNamespace(mcp_timeout=20.0)

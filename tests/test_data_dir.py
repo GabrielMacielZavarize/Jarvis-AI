@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-import data_dir
+from jarvis.core import data_dir
 
 
 def test_default_dir_per_system(tmp_path):
@@ -29,8 +29,8 @@ def test_tests_never_touch_the_real_folder():
     real = data_dir.default_dir(env={k: v for k, v in os.environ.items() if k != "JARVIS_DATA_DIR"})
     assert data_dir.root() != real
     assert data_dir.LEGACY_DIR is None
-    import memory
-    import tasks
+    from jarvis.memory import memory
+    from jarvis.day import tasks
 
     assert real not in memory.MEMORY_FILE.parents and real not in tasks.TASKS_FILE.parents
 
@@ -63,7 +63,7 @@ def test_failed_copy_keeps_the_original_and_reads_it(tmp_path):
     legacy, folder = tmp_path / "projeto", tmp_path / "dados"
     legacy.mkdir()
     (legacy / "diario.json").write_text("dados", encoding="utf-8")
-    with patch("data_dir.shutil.copy2", side_effect=OSError("disco cheio")):
+    with patch("jarvis.core.data_dir.shutil.copy2", side_effect=OSError("disco cheio")):
         where = data_dir.migrate("diario.json", legacy_dir=legacy, folder=folder)
     assert where == legacy / "diario.json"
     assert (legacy / "diario.json").read_text(encoding="utf-8") == "dados"
@@ -74,7 +74,7 @@ def test_copy_that_does_not_match_is_not_used(tmp_path):
     legacy, folder = tmp_path / "projeto", tmp_path / "dados"
     legacy.mkdir()
     (legacy / "rede.json").write_text("original", encoding="utf-8")
-    with patch("data_dir._same", return_value=False):
+    with patch("jarvis.core.data_dir._same", return_value=False):
         assert data_dir.migrate("rede.json", legacy_dir=legacy, folder=folder) == legacy / "rede.json"
     assert (legacy / "rede.json").exists() and not (folder / "rede.json").exists()
 
@@ -106,7 +106,7 @@ def test_data_file_migrates_once_and_falls_back_on_failure(tmp_path, monkeypatch
     monkeypatch.setattr(data_dir, "_checked", set())
     (legacy / "persona.json").write_text('{"persona": "friday"}', encoding="utf-8")
     (legacy / "gestos.json").write_text("{}", encoding="utf-8")
-    with patch("data_dir.shutil.copy2", side_effect=OSError("sem permissão")):
+    with patch("jarvis.core.data_dir.shutil.copy2", side_effect=OSError("sem permissão")):
         assert data_dir.data_file("gestos.json") == legacy / "gestos.json"
     assert data_dir.data_file("persona.json") == folder.resolve() / "persona.json"
     assert (folder / "persona.json").exists()

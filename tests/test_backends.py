@@ -1,8 +1,8 @@
 import unittest
 
-from backends import build_backend_components
-from settings import load_settings
-from tools import build_tools
+from jarvis.core.backends import build_backend_components
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
 
 BASE_TOOLS = [
     "get_weather",

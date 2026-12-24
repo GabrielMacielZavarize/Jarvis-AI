@@ -13,12 +13,12 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-import camera
-import gesture_actions
-import gestures
-import pc_control
-import win_desktop
-from gesture_actions import (
+from jarvis.vision import camera
+from jarvis.gestures import gesture_actions
+from jarvis.gestures import gestures
+from jarvis.pc import pc_control
+from jarvis.pc import win_desktop
+from jarvis.gestures.gesture_actions import (
     DesktopActions,
     GestureActionError,
     Target,
@@ -27,11 +27,11 @@ from gesture_actions import (
     neighbor_monitor,
     throw_bias,
 )
-from gesture_engine import Command, GestureMachine, OneEuroFilter, Pose, State, classify
-from gesture_overlay import OverlayView, premultiplied_bgra, render, render_reticle
-from gestures import GestureEngine, GestureService, voice_action
+from jarvis.gestures.gesture_engine import Command, GestureMachine, OneEuroFilter, Pose, State, classify
+from jarvis.gestures.gesture_overlay import OverlayView, premultiplied_bgra, render, render_reticle
+from jarvis.gestures.gestures import GestureEngine, GestureService, voice_action
 from hand_fixtures import FPS, POSES, absent, end_of, hold, make_hand, move
-from settings import load_settings
+from jarvis.core.settings import load_settings
 from test_tools import FakeRunContext
 
 # Geometria real dos 3 monitores do Gabriel (win_desktop.monitors()); a numeração não importa.
@@ -46,17 +46,17 @@ _GUARDS: list[Any] = []
 def setUpModule() -> None:
     """Safety net: no test here may move, focus, close, click or type on the real desktop."""
     targets = [
-        "win_desktop.bring_to_front",
-        "win_desktop.move_to_monitor",
-        "win_desktop.restore_placement",
-        "win_desktop.show_window",
-        "win_desktop.close_window",
-        "gesture_actions.Win32Input.move",
-        "gesture_actions.Win32Input.button",
-        "gesture_actions.Win32Input.keys",
-        "gestures.open_webcam",
-        "gestures.HandTracker",
-        "gestures.Overlay.start",
+        "jarvis.pc.win_desktop.bring_to_front",
+        "jarvis.pc.win_desktop.move_to_monitor",
+        "jarvis.pc.win_desktop.restore_placement",
+        "jarvis.pc.win_desktop.show_window",
+        "jarvis.pc.win_desktop.close_window",
+        "jarvis.gestures.gesture_actions.Win32Input.move",
+        "jarvis.gestures.gesture_actions.Win32Input.button",
+        "jarvis.gestures.gesture_actions.Win32Input.keys",
+        "jarvis.gestures.gestures.open_webcam",
+        "jarvis.gestures.gestures.HandTracker",
+        "jarvis.gestures.gestures.Overlay.start",
     ]
     for target in targets:
 
@@ -67,7 +67,7 @@ def setUpModule() -> None:
         guard.start()
         _GUARDS.append(guard)
     # A calibração pessoal (gestos_calibracao.json) não pode mudar o resultado das mãos sintéticas.
-    guard = patch("gesture_engine.CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
+    guard = patch("jarvis.gestures.gesture_engine.CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
     guard.start()
     _GUARDS.append(guard)
 
@@ -576,9 +576,9 @@ class ActionsTests(unittest.TestCase):
         self.input = FakeInput()
         self.actions = DesktopActions(self.input)
         patches = {
-            "win_desktop.monitors": patch("win_desktop.monitors", return_value=SCREENS),
-            "exists": patch("gesture_actions._window_exists", return_value=True),
-            "remember": patch("pc_control._remember_position"),
+            "jarvis.pc.win_desktop.monitors": patch("jarvis.pc.win_desktop.monitors", return_value=SCREENS),
+            "exists": patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
+            "remember": patch("jarvis.pc.pc_control._remember_position"),
         }
         self.mocks = {name: p.start() for name, p in patches.items()}
         for p in patches.values():
@@ -593,20 +593,20 @@ class ActionsTests(unittest.TestCase):
         edge = window(2, "YouTube - Edge", "msedge.exe")
         notes = window(3)
         with (
-            patch("win_desktop.windows", return_value=[own, edge, notes]),
-            patch("gesture_actions._foreground_hwnd", return_value=3),
-            patch("gesture_actions._is_minimized", return_value=False),
-            patch("win_desktop.window_rect", return_value=(100, 1500, 900, 2000)),
+            patch("jarvis.pc.win_desktop.windows", return_value=[own, edge, notes]),
+            patch("jarvis.gestures.gesture_actions._foreground_hwnd", return_value=3),
+            patch("jarvis.gestures.gesture_actions._is_minimized", return_value=False),
+            patch("jarvis.pc.win_desktop.window_rect", return_value=(100, 1500, 900, 2000)),
         ):
             target = self.actions.grab()
             self.assertEqual(target.window, notes)
             self.assertEqual(target.monitor, NOTEBOOK)
             self.assertFalse(target.browser)
         with (
-            patch("win_desktop.windows", return_value=[own, edge, notes]),
-            patch("gesture_actions._foreground_hwnd", return_value=1),
-            patch("gesture_actions._is_minimized", return_value=False),
-            patch("win_desktop.window_rect", return_value=(100, 100, 900, 600)),
+            patch("jarvis.pc.win_desktop.windows", return_value=[own, edge, notes]),
+            patch("jarvis.gestures.gesture_actions._foreground_hwnd", return_value=1),
+            patch("jarvis.gestures.gesture_actions._is_minimized", return_value=False),
+            patch("jarvis.pc.win_desktop.window_rect", return_value=(100, 100, 900, 600)),
         ):
             target = self.actions.grab()
             self.assertEqual(target.window, edge)
@@ -614,9 +614,9 @@ class ActionsTests(unittest.TestCase):
 
     def test_throw_moves_to_the_physical_neighbor_and_remembers_the_old_place(self) -> None:
         with (
-            patch("win_desktop.window_rect", return_value=(200, 200, 1200, 900)),
-            patch("win_desktop.move_to_monitor") as move_to,
-            patch("win_desktop.window_monitor", return_value=NOTEBOOK),
+            patch("jarvis.pc.win_desktop.window_rect", return_value=(200, 200, 1200, 900)),
+            patch("jarvis.pc.win_desktop.move_to_monitor") as move_to,
+            patch("jarvis.pc.win_desktop.window_monitor", return_value=NOTEBOOK),
         ):
             result = self.actions.throw(self.target(), "down", (0.0, 0.3))
         move_to.assert_called_once_with(10, NOTEBOOK)
@@ -625,17 +625,17 @@ class ActionsTests(unittest.TestCase):
 
     def test_down_from_the_vertical_monitor_goes_to_the_notebook(self) -> None:
         with (
-            patch("win_desktop.window_rect", return_value=(-1300, 1800, -200, 2500)),
-            patch("win_desktop.move_to_monitor") as move_to,
-            patch("win_desktop.window_monitor", return_value=NOTEBOOK),
+            patch("jarvis.pc.win_desktop.window_rect", return_value=(-1300, 1800, -200, 2500)),
+            patch("jarvis.pc.win_desktop.move_to_monitor") as move_to,
+            patch("jarvis.pc.win_desktop.window_monitor", return_value=NOTEBOOK),
         ):
             self.actions.throw(self.target(monitor=VERTICAL), "down", (0.05, 0.3))
         move_to.assert_called_once_with(10, NOTEBOOK)
 
     def test_throw_without_a_monitor_there_changes_nothing(self) -> None:
         with (
-            patch("win_desktop.window_rect", return_value=(200, 200, 1200, 900)),
-            patch("win_desktop.move_to_monitor") as move_to,
+            patch("jarvis.pc.win_desktop.window_rect", return_value=(200, 200, 1200, 900)),
+            patch("jarvis.pc.win_desktop.move_to_monitor") as move_to,
         ):
             with self.assertRaises(GestureActionError) as error:
                 self.actions.throw(self.target(), "up", (0.0, -0.3))
@@ -644,30 +644,30 @@ class ActionsTests(unittest.TestCase):
 
     def test_throw_reports_when_the_window_did_not_move(self) -> None:
         with (
-            patch("win_desktop.window_rect", return_value=(200, 200, 1200, 900)),
-            patch("win_desktop.move_to_monitor"),
-            patch("win_desktop.window_monitor", return_value=TOP),
+            patch("jarvis.pc.win_desktop.window_rect", return_value=(200, 200, 1200, 900)),
+            patch("jarvis.pc.win_desktop.move_to_monitor"),
+            patch("jarvis.pc.win_desktop.window_monitor", return_value=TOP),
         ):
             with self.assertRaises(GestureActionError) as error:
                 self.actions.throw(self.target(), "left", (-0.3, 0.0))
         self.assertIn("não saiu do lugar", str(error.exception))
 
     def test_aim_names_the_destination(self) -> None:
-        with patch("win_desktop.window_rect", return_value=(200, 200, 1200, 900)):
+        with patch("jarvis.pc.win_desktop.window_rect", return_value=(200, 200, 1200, 900)):
             self.assertEqual(self.actions.aim(self.target(), "left", (-0.2, 0)), "monitor vertical")
             self.assertEqual(self.actions.aim(self.target(), "down", (0, 0.2)), "monitor de baixo")
             self.assertIsNone(self.actions.aim(self.target(), "right", (0.2, 0)))
 
     def test_maximize_toggles(self) -> None:
         with (
-            patch("gesture_actions._is_maximized", return_value=False),
-            patch("win_desktop.show_window") as show,
-            patch("win_desktop.bring_to_front", return_value=True),
+            patch("jarvis.gestures.gesture_actions._is_maximized", return_value=False),
+            patch("jarvis.pc.win_desktop.show_window") as show,
+            patch("jarvis.pc.win_desktop.bring_to_front", return_value=True),
         ):
             self.assertIn("estendida", self.actions.maximize(self.target()))
         show.assert_called_once_with(10, win_desktop.SW_MAXIMIZE)
         self.mocks["remember"].assert_called_once_with(10)
-        with patch("gesture_actions._is_maximized", return_value=True), patch("win_desktop.show_window") as show:
+        with patch("jarvis.gestures.gesture_actions._is_maximized", return_value=True), patch("jarvis.pc.win_desktop.show_window") as show:
             self.assertIn("restaurada", self.actions.maximize(self.target()))
         show.assert_called_once_with(10, win_desktop.SW_RESTORE)
 
@@ -680,8 +680,8 @@ class ActionsTests(unittest.TestCase):
         }
         with (
             patch.object(pc_control, "MEMORY", memory),
-            patch("win_desktop.restore_placement") as restore,
-            patch("win_desktop.window_title", return_value="Spotify"),
+            patch("jarvis.pc.win_desktop.restore_placement") as restore,
+            patch("jarvis.pc.win_desktop.window_title", return_value="Spotify"),
         ):
             self.assertIn("Spotify", self.actions.undo())
             restore.assert_called_once_with(9, placement)
@@ -693,7 +693,7 @@ class ActionsTests(unittest.TestCase):
                 self.actions.undo()
 
     def test_close_respects_protected_processes_and_the_hud(self) -> None:
-        with patch("win_desktop.close_window") as close:
+        with patch("jarvis.pc.win_desktop.close_window") as close:
             with self.assertRaises(GestureActionError):
                 self.actions.close(self.target(window(process="explorer.exe")))
             with self.assertRaises(GestureActionError):
@@ -705,9 +705,9 @@ class ActionsTests(unittest.TestCase):
     def test_close_in_a_browser_closes_only_the_active_tab(self) -> None:
         browser = self.target(window(5, "YouTube - Edge", "msedge.exe"), browser=True)
         with (
-            patch("win_desktop.bring_to_front", return_value=True),
-            patch("pc_control._active_title", return_value="Lo-fi - YouTube"),
-            patch("win_desktop.close_window") as close,
+            patch("jarvis.pc.win_desktop.bring_to_front", return_value=True),
+            patch("jarvis.pc.pc_control._active_title", return_value="Lo-fi - YouTube"),
+            patch("jarvis.pc.win_desktop.close_window") as close,
         ):
             self.assertIn("Lo-fi", self.actions.close(browser))
         close.assert_not_called()
@@ -715,8 +715,8 @@ class ActionsTests(unittest.TestCase):
 
         self.input.calls.clear()
         with (
-            patch("win_desktop.bring_to_front", return_value=True),
-            patch("pc_control._active_title", return_value=f"{pc_control.HUD_TITLE} - Edge"),
+            patch("jarvis.pc.win_desktop.bring_to_front", return_value=True),
+            patch("jarvis.pc.pc_control._active_title", return_value=f"{pc_control.HUD_TITLE} - Edge"),
         ):
             with self.assertRaises(GestureActionError):
                 self.actions.close(browser)
@@ -727,7 +727,7 @@ class ActionsTests(unittest.TestCase):
         with patch.object(self.actions, "grab", return_value=self.target()):
             with self.assertRaises(GestureActionError):
                 self.actions.tab(1)
-        with patch.object(self.actions, "grab", return_value=browser), patch("gesture_actions._foreground_hwnd", return_value=5):
+        with patch.object(self.actions, "grab", return_value=browser), patch("jarvis.gestures.gesture_actions._foreground_hwnd", return_value=5):
             self.actions.tab(1)
             self.actions.tab(-1)
         self.assertEqual(
@@ -1077,8 +1077,8 @@ class ToolAndSettingsTests(unittest.TestCase):
         self.assertTrue(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_GESTURES": "true"}).gestures_enabled)
 
     def test_tool_is_registered_only_with_the_flag(self) -> None:
-        from server import DIARY_TOOL_NAMES, OSINT_TOOL_NAMES, DAY_TOOL_NAMES, GESTURE_TOOL_NAMES, MEMORY_TOOL_NAMES, ROUTINE_TOOL_NAMES, TOOL_NAMES
-        from tools import build_tools
+        from jarvis.server.server import DIARY_TOOL_NAMES, OSINT_TOOL_NAMES, DAY_TOOL_NAMES, GESTURE_TOOL_NAMES, MEMORY_TOOL_NAMES, ROUTINE_TOOL_NAMES, TOOL_NAMES
+        from jarvis.tools import build_tools
 
         names = [tool.__name__ for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k"}))]
         self.assertNotIn("gesture_control", names)
@@ -1087,7 +1087,7 @@ class ToolAndSettingsTests(unittest.TestCase):
 
     def test_voice_tool_calls_the_service(self) -> None:
         gesture_control, _shortcuts = gestures.build_gesture_tools()
-        with patch("gestures.voice_action", return_value="Gestos ligados (teste).") as action:
+        with patch("jarvis.gestures.gestures.voice_action", return_value="Gestos ligados (teste).") as action:
             result = asyncio.run(gesture_control(FakeRunContext(), action="on"))
         action.assert_called_once_with("on")
         self.assertEqual(result, "Gestos ligados (teste).")

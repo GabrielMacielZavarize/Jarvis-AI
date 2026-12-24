@@ -13,9 +13,9 @@ from unittest.mock import AsyncMock, patch
 
 from livekit.agents import function_tool, llm
 
-import mcp_client
-from confirmation import parse_confirmation
-from mcp_client import (
+from jarvis.integrations import mcp_client
+from jarvis.core.confirmation import parse_confirmation
+from jarvis.integrations.mcp_client import (
     PENDING_MCP_KEY,
     STATES,
     IntegrationToolset,
@@ -31,7 +31,7 @@ from mcp_client import (
     needs_confirmation,
     server_problems,
 )
-from settings import load_settings
+from jarvis.core.settings import load_settings
 
 from test_tools import FakeMessage, FakeRunContext
 
@@ -141,9 +141,9 @@ class ToolsetTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.cards: list[tuple[str, dict]] = []
         patches = [
-            patch("mcp_client.show_card", AsyncMock(side_effect=lambda kind, data: self.cards.append((kind, data)))),
-            patch("mcp_client.tool_status", AsyncMock()),
-            patch("confirmation.CONFIRMATION_WAIT_SECONDS", 0),
+            patch("jarvis.integrations.mcp_client.show_card", AsyncMock(side_effect=lambda kind, data: self.cards.append((kind, data)))),
+            patch("jarvis.integrations.mcp_client.tool_status", AsyncMock()),
+            patch("jarvis.core.confirmation.CONFIRMATION_WAIT_SECONDS", 0),
         ]
         for item in patches:
             item.start()
@@ -279,12 +279,12 @@ class BuildTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Campo desconhecido", mcp_client._SETUP["error"])
 
     def test_tools_and_instructions_of_the_agent(self) -> None:
-        from backends import build_runtime
-        from tools import build_tools
+        from jarvis.core.backends import build_runtime
+        from jarvis.tools import build_tools
 
         path = write_config(self, {"github": {"url": "https://api.githubcopilot.com/mcp/", "permitir": ["list_issues"]}})
         settings = load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_MCP": "true"})
-        with patch("mcp_client.MCP_FILE", path):
+        with patch("jarvis.integrations.mcp_client.MCP_FILE", path):
             names = [getattr(tool, "__name__", getattr(tool, "id", "")) for tool in build_tools(settings)]
             runtime = build_runtime(settings, load_vad=False)
         self.assertIn("mcp_status", names)
@@ -297,10 +297,10 @@ class BuildTests(unittest.IsolatedAsyncioTestCase):
 
         from fastapi.testclient import TestClient
 
-        from server import create_app
+        from jarvis.server.server import create_app
 
         path = write_config(self, {"github": {"url": "https://api.githubcopilot.com/mcp/", "token_env": "GITHUB_MCP_TOKEN", "permitir": ["list_issues"]}})
-        with patch.dict(os.environ, {"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_MCP": "true"}, clear=True), patch("mcp_client.MCP_FILE", path):
+        with patch.dict(os.environ, {"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_MCP": "true"}, clear=True), patch("jarvis.integrations.mcp_client.MCP_FILE", path):
             body = TestClient(create_app(reload_env=False)).get("/api/status").json()
         self.assertIn("mcp_status", body["tools"])
         self.assertEqual(
@@ -314,7 +314,7 @@ class StdioServerTests(unittest.IsolatedAsyncioTestCase):
     """A real MCP server over stdio (tests/mcp_fake_server.py), through the livekit client."""
 
     def setUp(self) -> None:
-        for item in (patch("mcp_client.show_card", AsyncMock()), patch("mcp_client.tool_status", AsyncMock())):
+        for item in (patch("jarvis.integrations.mcp_client.show_card", AsyncMock()), patch("jarvis.integrations.mcp_client.tool_status", AsyncMock())):
             item.start()
             self.addCleanup(item.stop)
         self.settings = SimpleNamespace(mcp_timeout=20.0)

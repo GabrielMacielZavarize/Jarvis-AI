@@ -12,12 +12,12 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
-import weekly
-from proactive import Notice
-from server import WEEKLY_TOOL_NAMES, create_app
-from settings import load_settings
-from tools import build_tools
-from weekly import (
+from jarvis.day import weekly
+from jarvis.alerts.proactive import Notice
+from jarvis.server.server import WEEKLY_TOOL_NAMES, create_app
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
+from jarvis.day.weekly import (
     WeeklyCache,
     WeeklyMonitor,
     collect,
@@ -132,12 +132,12 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(summarize(data, model=lambda prompt: "Sua senha é hunter2")[1], "numbers")
 
     def test_build_reads_the_diary_and_the_tasks(self) -> None:
-        with patch("diary.load_entries", return_value=DIARY), patch("tasks.load_items", return_value=TASKS):
+        with patch("jarvis.memory.diary.load_entries", return_value=DIARY), patch("jarvis.day.tasks.load_items", return_value=TASKS):
             data = weekly.build_week(FRIDAY, calendar=False, model=lambda prompt: None)
         self.assertEqual(data["conversations"]["count"], 2)
         self.assertEqual(data["source"], "numbers")
         self.assertEqual(data["generated_at"], FRIDAY.isoformat(timespec="seconds"))
-        with patch("diary.load_entries") as entries:
+        with patch("jarvis.memory.diary.load_entries") as entries:
             data = weekly.build_week(FRIDAY, calendar=False, model=lambda prompt: None, diary_enabled=False, day_enabled=False)
         entries.assert_not_called()
         self.assertIsNone(data["conversations"])
@@ -148,9 +148,9 @@ class CollectTests(unittest.TestCase):
             SimpleNamespace(title="Daily", all_day=False, start=start, end=start + dt.timedelta(minutes=30)),
             SimpleNamespace(title="Feriado", all_day=True, start=start, end=start + dt.timedelta(days=1)),
         ]
-        with patch("calendar_tools.is_connected", return_value=True), patch("calendar_tools.list_events", return_value=events):
+        with patch("jarvis.alerts.calendar_tools.is_connected", return_value=True), patch("jarvis.alerts.calendar_tools.list_events", return_value=events):
             self.assertEqual(weekly.week_meetings(week_start(FRIDAY), FRIDAY), {"count": 1, "minutes": 30, "titles": ["Daily"]})
-        with patch("calendar_tools.is_connected", return_value=False):
+        with patch("jarvis.alerts.calendar_tools.is_connected", return_value=False):
             self.assertIsNone(weekly.week_meetings(week_start(FRIDAY), FRIDAY))
 
 
@@ -189,7 +189,7 @@ class RouteAndToolTests(unittest.IsolatedAsyncioTestCase):
     def test_route_off_by_default_and_on_with_the_env(self) -> None:
         self.assertEqual(self.client({}).get("/api/weekly").json(), {"enabled": False})
         client = self.client({"JARVIS_WEEKLY": "true"})
-        with patch("weekly.build_week", return_value={"summary": "Semana boa.", "source": "numbers"}) as build:
+        with patch("jarvis.day.weekly.build_week", return_value={"summary": "Semana boa.", "source": "numbers"}) as build:
             body = client.get("/api/weekly").json()
             client.get("/api/weekly")
             client.get("/api/weekly?fresh=true")
@@ -205,17 +205,17 @@ class RouteAndToolTests(unittest.IsolatedAsyncioTestCase):
         tools = {tool.__name__: tool for tool in build_tools(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_WEEKLY": "true"}))}
         self.assertEqual([name for name in tools if name in WEEKLY_TOOL_NAMES], WEEKLY_TOOL_NAMES)
         data = {"enabled": True, "summary": "Essa semana você fechou o relatório.", "source": "model"}
-        with patch("weekly.tool_status", AsyncMock()), patch("weekly.show_card", AsyncMock()) as card, patch("weekly.fetch_week", return_value=data):
+        with patch("jarvis.day.weekly.tool_status", AsyncMock()), patch("jarvis.day.weekly.show_card", AsyncMock()) as card, patch("jarvis.day.weekly.fetch_week", return_value=data):
             reply = await tools["weekly_summary"](FakeRunContext())
         self.assertTrue(reply.endswith("Essa semana você fechou o relatório."))
         self.assertEqual(card.call_args.args, ("weekly", data))
-        with patch("weekly.tool_status", AsyncMock()), patch("weekly.fetch_week", return_value=None):
+        with patch("jarvis.day.weekly.tool_status", AsyncMock()), patch("jarvis.day.weekly.fetch_week", return_value=None):
             self.assertIn("Não consegui", await tools["weekly_summary"](FakeRunContext()))
 
     def test_server_counts_each_focus_block_that_ends(self) -> None:
         import time
 
-        from focus import FocusSession
+        from jarvis.day.focus import FocusSession
 
         clock = [1_000_000.0]
         session = FocusSession(weekly.WEEKLY_FILE.parent / "foco.json", now=lambda: clock[0])

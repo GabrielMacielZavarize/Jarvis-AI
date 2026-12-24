@@ -7,7 +7,7 @@ from unittest.mock import patch
 import jwt
 from fastapi.testclient import TestClient
 
-from server import (
+from jarvis.server.server import (
     DIARY_TOOL_NAMES,
     OSINT_TOOL_NAMES,
     DAY_TOOL_NAMES,
@@ -19,8 +19,8 @@ from server import (
     TOOL_NAMES,
     create_app,
 )
-from settings import load_settings
-from tools import build_tools
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
 
 # A memória e o diário vêm ligados por padrão (JARVIS_ENABLE_MEMORY=true, JARVIS_DIARY=true).
 DEFAULT_TOOLS = TOOL_NAMES + MEMORY_TOOL_NAMES + DIARY_TOOL_NAMES + OSINT_TOOL_NAMES + DAY_TOOL_NAMES + ROUTINE_TOOL_NAMES
@@ -69,9 +69,9 @@ class ServerTests(unittest.TestCase):
         home = {"name": "Criciúma", "latitude": -28.68, "longitude": -49.37}
         now = {"temperature": 22.4, "code": 2, "label": "Parcialmente nublado", "is_day": 1, "max": 26, "min": 17}
         with (
-            patch("server._geocode_home", return_value=home),
-            patch("weather.current_conditions", return_value=now) as conditions,
-            patch.dict("server._AMBIENT_CACHE", clear=True),
+            patch("jarvis.server.server._geocode_home", return_value=home),
+            patch("jarvis.day.weather.current_conditions", return_value=now) as conditions,
+            patch.dict("jarvis.server.server._AMBIENT_CACHE", clear=True),
         ):
             client = self.client({"GOOGLE_API_KEY": "test-key", "JARVIS_HOME_CITY": "Criciúma"}, LOCAL)
             first = client.get("/api/ambient").json()

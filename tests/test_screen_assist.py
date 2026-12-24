@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from PIL import Image
 
-import screen_assist as sa
-import win_desktop
-from computer_use import WindowInfo
+from jarvis.pc import screen_assist as sa
+from jarvis.pc import win_desktop
+from jarvis.pc.computer_use import WindowInfo
 
 from test_tools import FakeRunContext
 
@@ -447,9 +447,9 @@ class CopyFixTests(unittest.IsolatedAsyncioTestCase):
 
 class WiringTests(unittest.TestCase):
     def test_comes_with_the_pc_control_tools_and_uses_the_google_key(self) -> None:
-        from server import PC_TOOL_NAMES
-        from settings import load_settings
-        from tools import build_tools
+        from jarvis.server.server import PC_TOOL_NAMES
+        from jarvis.core.settings import load_settings
+        from jarvis.tools import build_tools
 
         settings = load_settings({"GOOGLE_API_KEY": "k-123", "JARVIS_ENABLE_PC_CONTROL": "true"})
         names = [tool.__name__ for tool in build_tools(settings)]
@@ -459,9 +459,9 @@ class WiringTests(unittest.TestCase):
         sa.configure(None)
 
     def test_gestures_give_the_pointer_to_the_screen_assistant(self) -> None:
-        from gestures import SERVICE
-        from settings import load_settings
-        from tools import build_tools
+        from jarvis.gestures.gestures import SERVICE
+        from jarvis.core.settings import load_settings
+        from jarvis.tools import build_tools
 
         self.addCleanup(sa.set_pointer, None)
         build_tools(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_PC_CONTROL": "true", "JARVIS_ENABLE_GESTURES": "true"}))
@@ -469,7 +469,7 @@ class WiringTests(unittest.TestCase):
         sa.configure(None)
 
     def test_hud_panel_title(self) -> None:
-        from tools import HUD_PANEL_KINDS
+        from jarvis.tools import HUD_PANEL_KINDS
 
         self.assertEqual(HUD_PANEL_KINDS[sa.CARD_KIND], "Assistente de tela")
 

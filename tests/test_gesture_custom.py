@@ -13,15 +13,15 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-import gesture_actions
-import gesture_mapping
-import gestures
-import pc_control
+from jarvis.gestures import gesture_actions
+from jarvis.gestures import gesture_mapping
+from jarvis.gestures import gestures
+from jarvis.pc import pc_control
 import test_gestures
-from gesture_actions import DesktopActions, GestureActionError, Target
-from gesture_engine import Command, GestureMachine, Pose, State, classify, is_ok_sign, refine
-from gesture_mapping import GESTURES, Binding, MappingError
-from gestures import GestureEngine, MicSwitch, camera_covered
+from jarvis.gestures.gesture_actions import DesktopActions, GestureActionError, Target
+from jarvis.gestures.gesture_engine import Command, GestureMachine, Pose, State, classify, is_ok_sign, refine
+from jarvis.gestures.gesture_mapping import GESTURES, Binding, MappingError
+from jarvis.gestures.gestures import GestureEngine, MicSwitch, camera_covered
 from hand_fixtures import FPS, POSES, end_of, hold, make_hand, move, pair
 from test_gestures import NOTEBOOK, SCREENS, TOP, FakeClock, FakeInput, FakeTracker, armed_machine, kinds, play, window
 from test_tools import FakeRunContext
@@ -497,7 +497,7 @@ class ActionsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.input = FakeInput()
         self.actions = DesktopActions(self.input)
-        guard = patch("win_desktop.monitors", return_value=SCREENS)
+        guard = patch("jarvis.pc.win_desktop.monitors", return_value=SCREENS)
         guard.start()
         self.addCleanup(guard.stop)
 
@@ -508,33 +508,33 @@ class ActionsTests(unittest.TestCase):
         self.assertEqual(self.input.calls, [("keys", 0xB3), ("keys", 0xB0), ("keys", 0x11, 0x10, 0x4D)])
 
     def test_volume_layout_app_and_site_use_pc_control(self) -> None:
-        with patch("pc_control.change_volume", return_value=45) as volume:
+        with patch("jarvis.pc.pc_control.change_volume", return_value=45) as volume:
             self.assertEqual(self.actions.volume("up"), "Volume em 45%.")
         volume.assert_called_once_with("up", gesture_actions.VOLUME_STEP)
-        with patch("pc_control.apply_layout", side_effect=pc_control.PCControlError("Não há layout 'trabalho'.")):
+        with patch("jarvis.pc.pc_control.apply_layout", side_effect=pc_control.PCControlError("Não há layout 'trabalho'.")):
             with self.assertRaises(GestureActionError) as error:
                 self.actions.layout("trabalho")
         self.assertIn("trabalho", str(error.exception))
-        with patch("pc_control.launch_app", return_value="Abri o Spotify.") as launch:
+        with patch("jarvis.pc.pc_control.launch_app", return_value="Abri o Spotify.") as launch:
             self.assertEqual(self.actions.launch("spotify"), "Abri o Spotify.")
         launch.assert_called_once_with("spotify")
-        with patch("pc_control.open_url", return_value="Abri YouTube no navegador.") as open_url:
+        with patch("jarvis.pc.pc_control.open_url", return_value="Abri YouTube no navegador.") as open_url:
             self.actions.site("youtube")
         self.assertIn("youtube.com", open_url.call_args.args[1])
 
     def test_to_screen_uses_the_identify_number_and_checks_where_it_landed(self) -> None:
         target = Target(window=window(), monitor=TOP, browser=False)
         with (
-            patch("gesture_actions._window_exists", return_value=True),
-            patch("pc_control._move_window", return_value="'Bloco de notas' agora está na tela 2.") as move_window,
+            patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
+            patch("jarvis.pc.pc_control._move_window", return_value="'Bloco de notas' agora está na tela 2.") as move_window,
         ):
             self.assertIn("tela 2", self.actions.to_screen(target, 2))
             move_window.assert_called_once_with(target.window, NOTEBOOK)
             with self.assertRaises(GestureActionError):
                 self.actions.to_screen(target, 7)
         with (
-            patch("gesture_actions._window_exists", return_value=True),
-            patch("pc_control._move_window", return_value="Tentei levar 'Bloco de notas' para a tela 2, mas ela ficou na tela 1."),
+            patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
+            patch("jarvis.pc.pc_control._move_window", return_value="Tentei levar 'Bloco de notas' para a tela 2, mas ela ficou na tela 1."),
         ):
             with self.assertRaises(GestureActionError):
                 self.actions.to_screen(target, 2)
@@ -543,19 +543,19 @@ class ActionsTests(unittest.TestCase):
         target = Target(window=window(), monitor=TOP, browser=False)
         with (
             patch.object(self.actions, "grab", return_value=target),
-            patch("gesture_actions._window_exists", return_value=True),
-            patch("gesture_actions._is_maximized", return_value=False),
-            patch("pc_control._remember_position"),
-            patch("win_desktop.show_window") as show,
-            patch("win_desktop.bring_to_front", return_value=True),
+            patch("jarvis.gestures.gesture_actions._window_exists", return_value=True),
+            patch("jarvis.gestures.gesture_actions._is_maximized", return_value=False),
+            patch("jarvis.pc.pc_control._remember_position"),
+            patch("jarvis.pc.win_desktop.show_window") as show,
+            patch("jarvis.pc.win_desktop.bring_to_front", return_value=True),
         ):
             self.assertIn("estendida", self.actions.focus_window("maximize"))
             self.assertIn("já está restaurada", self.actions.focus_window("restore"))
         show.assert_called_once()
         with (
             patch.object(self.actions, "grab", return_value=target),
-            patch("gesture_actions._is_maximized", return_value=True),
-            patch("win_desktop.show_window") as show,
+            patch("jarvis.gestures.gesture_actions._is_maximized", return_value=True),
+            patch("jarvis.pc.win_desktop.show_window") as show,
         ):
             self.assertIn("restaurada", self.actions.focus_window("restore"))
         show.assert_called_once_with(10, gesture_actions.win_desktop.SW_RESTORE)

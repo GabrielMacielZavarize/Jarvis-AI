@@ -16,9 +16,9 @@ from types import SimpleNamespace
 from contextlib import redirect_stdout
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import memory
-import store
-from memory import (
+from jarvis.memory import memory
+from jarvis.core import store
+from jarvis.memory.memory import (
     MEMORY_RPC_METHOD,
     EmbeddingConfig,
     MemoryRefused,
@@ -36,9 +36,9 @@ from memory import (
     summary_for_prompt,
     user_wants,
 )
-from prompts import build_agent_instructions
-from settings import load_settings
-from tools import build_tools
+from jarvis.core.prompts import build_agent_instructions
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
 
 from test_tools import FakeHistory, FakeMessage, FakeRunContext
 
@@ -63,17 +63,17 @@ class MemoryFileTestCase(unittest.IsolatedAsyncioTestCase):
         self.path = Path(folder.name) / "memoria.json"
         self.vectors_path = Path(folder.name) / "memoria_vetores.json"
         for target, value in (
-            ("memory.MEMORY_FILE", self.path),
-            ("memory.VECTORS_FILE", self.vectors_path),
-            ("memory.INTENT_WAIT_SECONDS", 0),
+            ("jarvis.memory.memory.MEMORY_FILE", self.path),
+            ("jarvis.memory.memory.VECTORS_FILE", self.vectors_path),
+            ("jarvis.memory.memory.INTENT_WAIT_SECONDS", 0),
             # Sem embeddings por padrão: build_tools de outros testes liga a busca pelo sentido.
-            ("memory.EMBEDDINGS", EmbeddingConfig()),
+            ("jarvis.memory.memory.EMBEDDINGS", EmbeddingConfig()),
         ):
             patcher = patch(target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.show_card = self.patch_async("memory.show_card")
-        self.patch_async("memory.tool_status")
+        self.show_card = self.patch_async("jarvis.memory.memory.show_card")
+        self.patch_async("jarvis.memory.memory.tool_status")
 
     def patch_async(self, target: str) -> AsyncMock:
         patcher = patch(target, new_callable=AsyncMock)
@@ -236,7 +236,7 @@ class MemoryStoreTests(MemoryFileTestCase):
         self.assertEqual(load_memories(), [])
 
     def test_memory_is_capped(self) -> None:
-        with patch("memory.MAX_MEMORIES", 2):
+        with patch("jarvis.memory.memory.MAX_MEMORIES", 2):
             add_memory("Fato um")
             add_memory("Fato dois")
             with self.assertRaises(MemoryRefused):
@@ -278,7 +278,7 @@ class PromptSummaryTests(MemoryFileTestCase):
         self.assertNotIn("# Memória de longo prazo", build_agent_instructions(home_city="Criciúma"))
 
     def test_memory_saved_now_is_in_the_next_session(self) -> None:
-        from backends import build_runtime
+        from jarvis.core.backends import build_runtime
 
         add_memory("Prefere lo-fi para programar", "preferencia")
         settings = load_settings({"GOOGLE_API_KEY": "test-key"})
@@ -291,7 +291,7 @@ class PromptSummaryTests(MemoryFileTestCase):
         add_memory("Prefere lo-fi para programar", "preferencia")
         settings = load_settings({"GOOGLE_API_KEY": "test-key", "JARVIS_ENABLE_MEMORY": "false"})
 
-        from backends import build_runtime
+        from jarvis.core.backends import build_runtime
 
         self.assertNotIn("# Memória de longo prazo", build_runtime(settings, load_vad=False).agent.instructions)
         self.assertNotIn("remember", [tool.__name__ for tool in build_tools(settings)])
@@ -362,7 +362,7 @@ class RememberToolTests(MemoryFileTestCase):
             history._messages.append(FakeMessage("user", "anota que eu gosto de jazz"))
 
         task = memory.asyncio.create_task(transcript_arrives())
-        with patch("memory.INTENT_WAIT_SECONDS", 1.0), patch("memory.CONFIRMATION_POLL_SECONDS", 0.01):
+        with patch("jarvis.memory.memory.INTENT_WAIT_SECONDS", 1.0), patch("jarvis.memory.memory.CONFIRMATION_POLL_SECONDS", 0.01):
             result = await remember(context, "Gosta de jazz", "preferencia")
         await task
 
@@ -500,7 +500,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
         memory.EMBEDDINGS.api_key = "test-key"
         memory.EMBEDDINGS.model = "embedding-falso"
         self.embedder = FakeEmbedder()
-        patcher = patch("memory.embed_texts", self.embedder)
+        patcher = patch("jarvis.memory.memory.embed_texts", self.embedder)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.project = add_memory("Trabalha no Jarvis-AI à noite", "trabalho", now=MONDAY).memory
@@ -611,7 +611,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
             release.wait(2)
             raise OSError("respondeu tarde demais")
 
-        with patch("memory.embed_texts", slow), patch("memory.RECALL_EMBED_TIMEOUT_S", 0.05):
+        with patch("jarvis.memory.memory.embed_texts", slow), patch("jarvis.memory.memory.RECALL_EMBED_TIMEOUT_S", 0.05):
             result = await self.ask("qual é a minha cidade?", "Criciúma")
         release.set()
 
@@ -668,7 +668,7 @@ class SemanticMemoryTests(MemoryFileTestCase):
 
     def test_reindex_from_the_command_line(self) -> None:
         output = io.StringIO()
-        with patch("settings.load_settings", return_value=load_settings({"GOOGLE_API_KEY": "test-key"})), redirect_stdout(output):
+        with patch("jarvis.core.settings.load_settings", return_value=load_settings({"GOOGLE_API_KEY": "test-key"})), redirect_stdout(output):
             code = memory.main(["--reindex"])
 
         self.assertEqual(code, 0)
@@ -676,6 +676,6 @@ class SemanticMemoryTests(MemoryFileTestCase):
         self.assertEqual(len(self.stored_vectors()["items"]), 3)
 
         output = io.StringIO()
-        with patch("settings.load_settings", return_value=load_settings({})), redirect_stdout(output):
+        with patch("jarvis.core.settings.load_settings", return_value=load_settings({})), redirect_stdout(output):
             self.assertEqual(memory.main(["--reindex"]), 1)
         self.assertIn("GOOGLE_API_KEY", output.getvalue())

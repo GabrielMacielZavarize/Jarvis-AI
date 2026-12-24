@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import gesture_mapping
-import gestures
-from gestures import GestureService, handle_panel_request, serve_gesture_panel
+from jarvis.gestures import gesture_mapping
+from jarvis.gestures import gestures
+from jarvis.gestures.gestures import GestureService, handle_panel_request, serve_gesture_panel
 
 from test_gestures import FakeTracker, endless_frames
 
@@ -53,7 +53,7 @@ class GestureApiTests(unittest.TestCase):
     def setUp(self) -> None:
         from fastapi.testclient import TestClient
 
-        from server import create_app
+        from jarvis.server.server import create_app
 
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -61,7 +61,7 @@ class GestureApiTests(unittest.TestCase):
         patcher = patch.object(gesture_mapping, "GESTURES_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
-        layouts = patch("server._layout_names", return_value=["trabalho"])
+        layouts = patch("jarvis.server.server._layout_names", return_value=["trabalho"])
         layouts.start()
         self.addCleanup(layouts.stop)
         self.client = TestClient(create_app(reload_env=False), base_url="http://127.0.0.1")

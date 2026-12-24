@@ -9,15 +9,15 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-import proactive
-import screen_assist as sa
-import screen_watch as sw
-from computer_use import WindowInfo
-from proactive import Notice, ProactiveEngine, announcement_instruction
-from server import WATCH_TOOL_NAMES, create_app
-from settings import load_settings
-from tools import build_tools
-from wake_hub import WakeHub
+from jarvis.alerts import proactive
+from jarvis.pc import screen_assist as sa
+from jarvis.pc import screen_watch as sw
+from jarvis.pc.computer_use import WindowInfo
+from jarvis.alerts.proactive import Notice, ProactiveEngine, announcement_instruction
+from jarvis.server.server import WATCH_TOOL_NAMES, create_app
+from jarvis.core.settings import load_settings
+from jarvis.tools import build_tools
+from jarvis.voice.wake_hub import WakeHub
 
 from test_screen_assist import HUD, PHPSTORM, TERMINAL, VAULT
 from test_tools import FakeRunContext

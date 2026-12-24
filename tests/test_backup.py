@@ -14,13 +14,13 @@ from unittest.mock import patch
 
 import pytest
 
-import backup
-import data_dir
-import doctor
-import jarvis
-import store
-import tasks
-from settings import load_settings
+from jarvis.core import backup
+from jarvis.core import data_dir
+from jarvis.core import doctor
+from jarvis import launcher as jarvis
+from jarvis.core import store
+from jarvis.day import tasks
+from jarvis.core.settings import load_settings
 
 NOW = dt.datetime(2026, 12, 14, 9, 30, tzinfo=dt.timezone(dt.timedelta(hours=-3)))
 
@@ -109,7 +109,7 @@ def test_a_file_in_use_aborts_the_restore_without_half_states(folder, tmp_path):
             raise PermissionError("em uso por outro processo")
         return real_replace(source, target)
 
-    with patch("backup.os.replace", side_effect=busy), pytest.raises(backup.BackupError, match="em uso"):
+    with patch("jarvis.core.backup.os.replace", side_effect=busy), pytest.raises(backup.BackupError, match="em uso"):
         backup.restore_backup(saved, confirm=lambda question: True)
     assert task_texts(folder) == ["Fechar o relatório", "Fica"]
     assert (folder / "gestos.json").exists() and (folder / ".jarvis-tls" / "ca.pem").exists()
@@ -170,7 +170,7 @@ def test_the_server_loop_only_backs_up_when_switched_on(folder):
         await asyncio.sleep(0.05)
         task.cancel()
 
-    with patch("backup.daily_backup", side_effect=lambda keep: calls.append(keep)):
+    with patch("jarvis.core.backup.daily_backup", side_effect=lambda keep: calls.append(keep)):
         asyncio.run(scenario())
     assert calls and set(calls) == {5}
 
@@ -196,17 +196,17 @@ def test_command_line_backup_and_restore(folder, tmp_path, capsys, monkeypatch):
     tasks.add_item("Depois", path=folder / "tarefas.json")
 
     monkeypatch.setattr("builtins.input", lambda prompt: "não")
-    with patch("jarvis._port_is_free", return_value=True):
+    with patch("jarvis.launcher._port_is_free", return_value=True):
         assert run_jarvis("--restore", str(tmp_path / "cli.zip")) == 1
     assert "cancelada" in capsys.readouterr().out
     assert task_texts(folder) == ["Fechar o relatório", "Depois"]
 
     monkeypatch.setattr("builtins.input", lambda prompt: "sim")
-    with patch("jarvis._port_is_free", return_value=True):
+    with patch("jarvis.launcher._port_is_free", return_value=True):
         assert run_jarvis("--restore", str(tmp_path / "cli.zip")) == 0
     assert task_texts(folder) == ["Fechar o relatório"]
 
-    with patch("jarvis._port_is_free", return_value=False):
+    with patch("jarvis.launcher._port_is_free", return_value=False):
         assert run_jarvis("--restore", str(tmp_path / "cli.zip"), "--yes") == 1
     assert "Feche-o" in capsys.readouterr().out
 

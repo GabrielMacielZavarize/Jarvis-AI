@@ -14,10 +14,10 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-import gesture_calibration
-import gesture_engine
-from gesture_actions import Target
-from gesture_engine import (
+from jarvis.gestures import gesture_calibration
+from jarvis.gestures import gesture_engine
+from jarvis.gestures.gesture_actions import Target
+from jarvis.gestures.gesture_engine import (
     CALIBRATED_FIELDS,
     Command,
     GestureMachine,
@@ -30,7 +30,7 @@ from gesture_engine import (
     hand_quality,
     load_trace,
 )
-from gestures import GestureEngine, confidence_line, hand_from_result
+from jarvis.gestures.gestures import GestureEngine, confidence_line, hand_from_result
 from hand_fixtures import FPS, absent, end_of, hold, make_custom, make_hand, move, shaky, trace_lines, with_score
 
 TRACES = Path(__file__).resolve().parent / "traces"
@@ -40,7 +40,7 @@ _GUARDS: list[Any] = []
 
 def setUpModule() -> None:
     # A calibração pessoal de quem roda os testes não pode mudar o resultado das mãos sintéticas.
-    guard = patch("gesture_engine.CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
+    guard = patch("jarvis.gestures.gesture_engine.CALIBRATION_FILE", Path(tempfile.gettempdir()) / "jarvis-sem-calibracao.json")
     guard.start()
     _GUARDS.append(guard)
 
@@ -482,7 +482,7 @@ class CalibrationSessionTests(unittest.TestCase):
 
 class CalibrationRunnerTests(unittest.TestCase):
     def test_calibrate_flag_measures_every_pose_and_saves_the_file(self) -> None:
-        import gestures
+        from jarvis.gestures import gestures
 
         poses = ["open", "fist", "pinch", "point", "two", "thumb_down_relaxed"]
         session_s = 4.5 + 0.2  # preparar 2,5 s + medir 2 s, por pose
