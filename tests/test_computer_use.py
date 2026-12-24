@@ -10,6 +10,8 @@ from unittest.mock import patch
 from PIL import Image
 
 from jarvis.pc import computer_use as cu
+from jarvis.pc import computer_vision
+from jarvis.pc import computer_input
 from jarvis.core import confirmation
 from jarvis.pc import win_desktop
 from jarvis.pc.computer_use import (
@@ -20,6 +22,7 @@ from jarvis.pc.computer_use import (
     UserTookOver,
     WindowInfo,
 )
+from partes import COMPUTER_USE, in_all
 from test_tools import FakeMessage, FakeRunContext
 
 _GUARDS: list[Any] = []
@@ -27,7 +30,7 @@ _GUARDS: list[Any] = []
 
 def setUpModule() -> None:
     """Safety net: no test here may move the real cursor, click, type or ask the real Gemini."""
-    for target in ("jarvis.pc.computer_use._send_input", "jarvis.pc.computer_use._set_cursor", "jarvis.pc.computer_use.ask_vision"):
+    for target in ("jarvis.pc.computer_use._send_input", "jarvis.pc.computer_input._set_cursor", "jarvis.pc.computer_vision.ask_vision", "jarvis.pc.computer_input._send_input"):
 
         def forbid(*_args: Any, _target: str = target, **_kwargs: Any) -> None:
             raise AssertionError(f"o teste chamou {_target} de verdade")
@@ -124,18 +127,18 @@ class FakeDesktop:
 
     def install(self, test: unittest.TestCase) -> FakeDesktop:
         patches = [
-            patch.object(cu, "IS_WINDOWS", True),
-            patch.object(cu, "_get_cursor", side_effect=self.get_cursor),
-            patch.object(cu, "_set_cursor", side_effect=self.set_cursor),
-            patch.object(cu, "_send_input", side_effect=self.send_input),
-            patch.object(cu, "_escape_down", return_value=False),
-            patch.object(cu, "window_at", side_effect=lambda x, y: self.under_point),
+            in_all(COMPUTER_USE, "IS_WINDOWS", True),
+            in_all(COMPUTER_USE, "_get_cursor", side_effect=self.get_cursor),
+            patch.object(computer_input, "_set_cursor", side_effect=self.set_cursor),
+            in_all(COMPUTER_USE, "_send_input", side_effect=self.send_input),
+            in_all(COMPUTER_USE, "_escape_down", return_value=False),
+            in_all(COMPUTER_USE, "window_at", side_effect=lambda x, y: self.under_point),
             patch.object(cu, "foreground_window", side_effect=lambda: self.foreground),
             patch.object(cu, "focused_field", side_effect=lambda: self.focus),
-            patch.object(cu, "_foreground_layout", return_value=0),
-            patch.object(cu, "_stroke_for", side_effect=self.stroke_for),
+            patch.object(computer_input, "_foreground_layout", return_value=0),
+            patch.object(computer_input, "_stroke_for", side_effect=self.stroke_for),
             patch.object(cu, "typed_text_landed", side_effect=lambda text: self.landed),
-            patch.object(cu, "ask_vision", side_effect=self.ask_vision),
+            patch.object(computer_vision, "ask_vision", side_effect=self.ask_vision),
             patch.object(cu, "REQUEST_WAIT_SECONDS", 0.05),
             patch.object(cu, "STEP_SETTLE_SECONDS", 0),
             patch.object(confirmation, "CONFIRMATION_WAIT_SECONDS", 0.05),
@@ -264,12 +267,12 @@ class GlideTests(unittest.TestCase):
                 self.desk.cursor = (self.desk.cursor[0] + 200, self.desk.cursor[1])
             return original()
 
-        with patch.object(cu, "_get_cursor", side_effect=jumpy):
+        with in_all(COMPUTER_USE, "_get_cursor", side_effect=jumpy):
             with self.assertRaises(UserTookOver):
                 cu.glide_to(-1224, 1302)
 
     def test_escape_takes_over(self) -> None:
-        with patch.object(cu, "_escape_down", return_value=True):
+        with in_all(COMPUTER_USE, "_escape_down", return_value=True):
             with self.assertRaises(UserTookOver):
                 cu.glide_to(-1224, 1302)
 
@@ -441,7 +444,7 @@ class VisionParseTests(unittest.TestCase):
         client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
         shots = [cu.Shot(Image.new("RGB", (m.width, m.height)), cu.region_of(m), f"tela {m.number}") for m in SCREENS]
         real_ask_vision = _GUARDS[2].temp_original
-        with patch.object(cu, "_client", return_value=client):
+        with patch.object(computer_vision, "_client", return_value=client):
             reply = real_ask_vision(cu.locate_prompt("play"), shots, cu.LOCATE_SCHEMA)
 
         self.assertEqual(reply, located())
@@ -713,7 +716,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.desk = FakeDesktop().install(self)
         self.watch = FakeWatch()
-        guard = patch.object(cu, "TakeoverWatch", return_value=self.watch)
+        guard = in_all(COMPUTER_USE, "TakeoverWatch", return_value=self.watch)
         guard.start()
         self.addCleanup(guard.stop)
 

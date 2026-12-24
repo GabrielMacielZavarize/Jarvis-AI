@@ -9,10 +9,12 @@ from unittest.mock import AsyncMock, Mock, patch
 from livekit import rtc
 
 from jarvis.pc import computer_use as cu
+from jarvis.pc import computer_pointer
 from jarvis.pc import dictation
 from jarvis.pc.computer_use import FocusedField, KeyEvent, WindowInfo
 from jarvis.pc.dictation import DictationController, DictationText, edit_between, parse_utterance, said_after_write, write_once
 from test_computer_use import CHROME, NOTEPAD, TERMINAL, WHATSAPP, FakeDesktop, say
+from partes import COMPUTER_USE, in_all
 from test_tools import FakeHistory, FakeMessage
 
 HUD = WindowInfo(20, "J.A.R.V.I.S. — Google Chrome", "Chrome_WidgetWin_1", "chrome.exe")
@@ -371,7 +373,7 @@ class GuardTests(ControllerTestCase):
     async def test_moving_the_mouse_while_typing_stops_the_dictation(self) -> None:
         await self.controller.start()
         moves = iter([(100, 100), (100, 100), (400, 300)])
-        with patch.object(cu, "_get_cursor", side_effect=lambda: next(moves, (400, 300))):
+        with in_all(COMPUTER_USE, "_get_cursor", side_effect=lambda: next(moves, (400, 300))):
             await self.speak("GI_1", "uma frase bem comprida para digitar")
         self.assertFalse(self.controller.active)
         self.assertIn("mexeu no mouse", self.published[-1]["message"])
@@ -379,7 +381,7 @@ class GuardTests(ControllerTestCase):
 
     async def test_esc_between_utterances_stops_the_dictation(self) -> None:
         await self.controller.start()
-        with patch.object(cu, "_escape_down", return_value=True):
+        with in_all(COMPUTER_USE, "_escape_down", return_value=True):
             await asyncio.sleep(0.05)
         self.assertFalse(self.controller.active)
         self.assertIn("ESC", self.published[-1]["message"])
@@ -421,7 +423,7 @@ class ToolTests(ControllerTestCase):
         self.assertIn(NOTEPAD.title, reply)
 
     async def test_start_dictation_only_on_windows(self) -> None:
-        with patch.object(cu, "IS_WINDOWS", False):
+        with in_all(COMPUTER_USE, "IS_WINDOWS", False):
             reply = await dictation.start_dictation(self.context("modo ditado"))
         self.assertIn("só funciona no Windows", reply)
 
@@ -443,7 +445,7 @@ class ToolTests(ControllerTestCase):
         self.addCleanup(cu.set_pointer, None)
         field = cu.PointedElement("Mensagem", cu.UIA_EDIT, False)
         with (
-            patch.object(cu, "element_at", return_value=field),
+            patch.object(computer_pointer, "element_at", return_value=field),
             patch.object(cu, "POINT_PREVIEW_S", 0),
             patch("jarvis.pc.dictation.publish_hud_event", AsyncMock(return_value=True)),
         ):

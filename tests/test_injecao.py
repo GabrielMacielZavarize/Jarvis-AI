@@ -26,6 +26,7 @@ from jarvis.core.confirmation import ConfirmAction, parse_confirmation
 from evals.harness import load_cases
 from jarvis.integrations.mcp_client import PENDING_MCP_KEY, ServerConfig, confirm_mcp_action
 from test_computer_use import FakeDesktop, FakeWatch, context, located, plan
+from partes import COMPUTER_USE, in_all
 from test_tools import FakeMessage, FakeRunContext
 from jarvis.tools import PENDING_EMAIL_KEY, build_email_tools
 from jarvis.core.settings import load_settings
@@ -212,7 +213,7 @@ class ScreenControlTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.desk = FakeDesktop().install(self)
         for item in (
-            patch.object(cu, "TakeoverWatch", return_value=FakeWatch()),
+            in_all(COMPUTER_USE, "TakeoverWatch", return_value=FakeWatch()),
             patch.object(dictation, "START_WAIT_SECONDS", 0),
             patch.object(cu, "REQUEST_WAIT_SECONDS", 0),
             patch.object(cu, "REQUEST_POLL_SECONDS", 0.001),

@@ -95,3 +95,10 @@ PC_CONTROL = (
     "jarvis.pc.layouts",
     "jarvis.pc.streaming",
 )
+COMPUTER_USE = (
+    "jarvis.pc.computer_use",
+    "jarvis.pc.computer_rules",
+    "jarvis.pc.computer_input",
+    "jarvis.pc.computer_vision",
+    "jarvis.pc.computer_pointer",
+)

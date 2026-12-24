@@ -5,6 +5,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from jarvis.pc import computer_use as cu
+from jarvis.pc import computer_pointer
 from jarvis.pc.computer_use import FocusedField, MouseEvent, PointedElement, WindowInfo
 from jarvis.gestures.gestures import GestureEngine, GestureService
 from hand_fixtures import absent, end_of, hold
@@ -58,7 +59,7 @@ class PointedDesktop(FakeDesktop):
         cu.set_pointer(self.point, self.mark)
         test.addCleanup(cu.set_pointer, None)
         for item in (
-            patch.object(cu, "element_at", side_effect=lambda point: self.element),
+            patch.object(computer_pointer, "element_at", side_effect=lambda point: self.element),
             patch.object(cu, "POINT_PREVIEW_S", 0),
         ):
             item.start()
@@ -356,12 +357,12 @@ class RegistrationTests(unittest.TestCase):
         self.addCleanup(cu.set_pointer, None)
         cu.set_pointer(None)
         build_tools(load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_COMPUTER_USE": "true"}))
-        self.assertIsNone(cu.POINTER)
+        self.assertIsNone(computer_pointer.POINTER)
         build_tools(
             load_settings({"GOOGLE_API_KEY": "k", "JARVIS_ENABLE_COMPUTER_USE": "true", "JARVIS_ENABLE_GESTURES": "true"})
         )
-        self.assertEqual(cu.POINTER, gestures.SERVICE.pointed_screen_point)
-        self.assertEqual(cu.MARKER, gestures.SERVICE.mark_point)
+        self.assertEqual(computer_pointer.POINTER, gestures.SERVICE.pointed_screen_point)
+        self.assertEqual(computer_pointer.MARKER, gestures.SERVICE.mark_point)
 
     def test_prompt_tells_the_model_about_click_here(self) -> None:
         from jarvis.core.prompts import AGENT_INSTRUCTION
