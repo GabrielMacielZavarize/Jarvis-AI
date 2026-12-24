@@ -194,6 +194,11 @@ def data_file(name: str) -> Path:
     key = (str(folder), name)
     with _lock:
         if key not in _checked:
+            try:
+                # Quem grava JSON direto (voz, persona, rotinas...) conta com a pasta já criada.
+                ensure_dir(folder)
+            except OSError as exc:
+                logger.warning("Não consegui criar a pasta de dados %s (%s).", folder, exc)
             where = migrate(name, folder=folder)
             if where is not None and where.parent != folder:
                 # A cópia falhou: segue lendo da pasta do projeto e tenta de novo na próxima execução.

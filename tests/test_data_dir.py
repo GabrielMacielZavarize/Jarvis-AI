@@ -145,3 +145,12 @@ def test_project_config_is_read_from_the_project_when_not_personal(tmp_path, mon
 def test_folder_is_private(tmp_path):
     folder = data_dir.ensure_dir(tmp_path / "novo" / "dados")
     assert folder.is_dir() and (folder.stat().st_mode & 0o777) == 0o700
+
+
+def test_data_file_creates_the_folder_for_modules_that_write_json(tmp_path, monkeypatch):
+    folder = tmp_path / "nova" / "dados"
+    monkeypatch.setenv("JARVIS_DATA_DIR", str(folder))
+    monkeypatch.setattr(data_dir, "_checked", set())
+    target = data_dir.data_file("voz.json")
+    target.write_text("{}", encoding="utf-8")
+    assert target.parent == folder.resolve() and target.exists()
