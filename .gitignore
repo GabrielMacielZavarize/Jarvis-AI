@@ -96,3 +96,6 @@ segundo_plano*.json
 segundo_plano.json.tmp
 semana*.json
 semana.json.tmp
+
+# Relatórios da avaliação do modelo (python evals/run.py)
+evals/resultados/

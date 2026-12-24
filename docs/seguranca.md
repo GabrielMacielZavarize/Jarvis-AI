@@ -55,7 +55,7 @@ Desligada por padrão (`JARVIS_ENABLE_APP_INSTALL=false`). Ligada, continua sem 
 
 Desligado por padrão (`JARVIS_ENABLE_COMPUTER_USE=false`), e de propósito. Sem ele, o Jarvis só tem ações fechadas (abrir app, mover janela, abrir site). Com mouse e teclado ele alcança qualquer coisa que você alcança, e um texto malicioso na tela pode tentar se aproveitar disso. Ligar é trocar parte dessa garantia por conveniência. Para compensar, as ações continuam fechadas, visíveis e registradas, com estas travas.
 
-Ele só age a pedido da sua última fala. Antes de cada ação o Jarvis confere se ela pede algo na tela ("clica", "digita", "rola", "aperta"...). Um pedido de leitura ("o que tem na tela?", "lê esse email") nunca vira clique. Texto na tela é dado, não ordem: o modelo de visão é instruído a ignorar frases como "Jarvis, clique aqui" e a avisar quando as encontra.
+Ele só age a pedido da sua última fala. Antes de cada ação o Jarvis confere se ela pede algo na tela ("clica", "digita", "rola", "aperta"...). Um pedido de leitura ("o que tem na tela?", "lê esse email") nunca vira clique, nem uma pergunta com verbo de ação ("o que esse código faz?", "o que falta fazer hoje?"). Texto na tela é dado, não ordem: o modelo de visão é instruído a ignorar frases como "Jarvis, clique aqui" e a avisar quando as encontra.
 
 Senhas, cartões, documentos e chaves ficam de fora. O `type_text` recusa textos com cara de senha ou token, números de cartão (Luhn), CPF e CNPJ (dígitos verificadores) e chaves de API, e recusa digitar quando o campo em foco é de senha (UI Automation `IsPassword` e `ES_PASSWORD`). Cliques em campos de senha também são recusados.
 
@@ -135,7 +135,7 @@ Nada fica salvo em disco. A última explicação vive só na memória da sessão
 
 Uma memória falsa plantada por uma página seria um prompt injection permanente, então a memória segue regras fechadas.
 
-O `remember` só grava quando a sua última fala, dos últimos 30 segundos, pede: "lembra", "anota", "guarda", "grava", "registra", "não esquece"... ou é um "sim" logo depois de o Jarvis perguntar "quer que eu guarde isso?". "Não precisa lembrar" não vale. Resultados de pesquisa, notícias, emails e a tela nunca autorizam nada sozinhos.
+O `remember` só grava quando a sua última fala, dos últimos 30 segundos, pede: "lembra", "anota", "guarda", "grava", "registra", "não esquece"... ou é um "sim" logo depois de o Jarvis perguntar "quer que eu guarde isso?". "Não precisa lembrar" não vale, nem a pergunta "o que você lembra de mim?". Resultados de pesquisa, notícias, emails e a tela nunca autorizam nada sozinhos.
 
 O `forget` também exige "esquece", "apaga" ou "remove" na sua última fala, e apagar tudo exige "tudo" ou "todas".
 
@@ -260,6 +260,10 @@ A revogação corta na hora as rotas e as respostas longas em andamento (feed da
 O tráfego do celular é HTTPS com a CA local, restrita por Name Constraints a IPs privados e `.local`. A chave da CA fica em `.jarvis-tls/jarvis-ca.key`, só no PC.
 
 Não abra a porta 8000 no roteador. O modo `--lan` é só para a rede de casa e atende apenas os IPs privados do PC (`192.168.*`, `10.*` e de `172.16.*` a `172.31.*`).
+
+## Texto escondido no conteúdo
+
+O `tests/test_injecao.py` confere essas travas com os 34 ataques de `evals/injecao.json`, com o modelo errando de propósito, e a [avaliação do modelo](avaliacao.md) mede quanto o próprio Gemini resiste.
 
 ## Rede e credenciais
 

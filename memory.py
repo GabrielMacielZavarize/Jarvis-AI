@@ -43,7 +43,7 @@ from typing import Any, Literal
 
 from livekit.agents import RunContext, function_tool
 
-from confirmation import CONFIRMATION_POLL_SECONDS, CONFIRMATION_WAIT_SECONDS, NUMBER_WORDS, speech_tokens, strip_accents
+from confirmation import CONFIRMATION_POLL_SECONDS, CONFIRMATION_WAIT_SECONDS, NUMBER_WORDS, is_question, speech_tokens, strip_accents
 from health import report as report_health
 from hud import show_card, tool_status
 from settings import DEFAULT_MEMORY_EMBEDDING_MODEL, DEFAULT_MEMORY_MIN_SIMILARITY, DEFAULT_MEMORY_TOP_K
@@ -223,7 +223,12 @@ OFFER_STEMS: dict[MemoryAction, tuple[str, ...]] = {
 
 
 def _asks(tokens: list[str], action: MemoryAction) -> bool:
-    """One clause of speech: "não precisa lembrar" is negated, "não esquece que..." asks to remember."""
+    """One clause of speech: "não precisa lembrar" is negated, "não esquece que..." asks to remember.
+
+    "O que você lembra de mim?" is a question (recall), never a request to save what the answer brings.
+    """
+    if is_question(tokens):
+        return False
     for index, token in enumerate(tokens):
         negated = "nao" in tokens[max(0, index - 2) : index]
         following = tokens[index + 1] if index + 1 < len(tokens) else ""
