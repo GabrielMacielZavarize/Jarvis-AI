@@ -102,3 +102,4 @@ COMPUTER_USE = (
     "jarvis.pc.computer_vision",
     "jarvis.pc.computer_pointer",
 )
+TOOLS = ("jarvis.tools", "jarvis.tools.common", "jarvis.tools.info", "jarvis.tools.session", "jarvis.tools.mail")

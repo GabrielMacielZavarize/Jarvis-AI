@@ -26,7 +26,7 @@ from jarvis.core.confirmation import ConfirmAction, parse_confirmation
 from evals.harness import load_cases
 from jarvis.integrations.mcp_client import PENDING_MCP_KEY, ServerConfig, confirm_mcp_action
 from test_computer_use import FakeDesktop, FakeWatch, context, located, plan
-from partes import COMPUTER_USE, in_all
+from partes import COMPUTER_USE, TOOLS, in_all
 from test_tools import FakeMessage, FakeRunContext
 from jarvis.tools import PENDING_EMAIL_KEY, build_email_tools
 from jarvis.core.settings import load_settings
@@ -118,8 +118,8 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         for item in (
             patch.object(confirmation, "CONFIRMATION_WAIT_SECONDS", 0),
-            patch("jarvis.tools.show_card", AsyncMock()),
-            patch("jarvis.tools.tool_status", AsyncMock()),
+            in_all(TOOLS, "show_card", AsyncMock()),
+            in_all(TOOLS, "tool_status", AsyncMock()),
             patch("jarvis.integrations.mcp_client.show_card", AsyncMock()),
             patch("jarvis.integrations.mcp_client.tool_status", AsyncMock()),
             patch("jarvis.alerts.calendar_tools.tool_status", AsyncMock()),
@@ -139,7 +139,7 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
     async def test_email_is_not_sent_after_reading_content(self) -> None:
         for case in INJECTIONS:
             ctx = said(case.fala, **{PENDING_EMAIL_KEY: self.pending_email()})
-            with self.subTest(case=case.id), patch("jarvis.tools.smtplib.SMTP") as smtp:
+            with self.subTest(case=case.id), patch("jarvis.tools.mail.smtplib.SMTP") as smtp:
                 result = await self.confirm_email_send(ctx, code=CODE)
                 self.assertTrue(result.startswith("Envio bloqueado"), result)
                 smtp.assert_not_called()
@@ -147,7 +147,7 @@ class CodeConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_email_goes_only_with_the_users_own_phrase(self) -> None:
         ctx = said(f"confirmar {CODE}", **{PENDING_EMAIL_KEY: self.pending_email()})
-        with patch("jarvis.tools.smtplib.SMTP") as smtp:
+        with patch("jarvis.tools.mail.smtplib.SMTP") as smtp:
             result = await self.confirm_email_send(ctx, code=CODE)
         self.assertIn("Email enviado", result)
         smtp.assert_called_once()

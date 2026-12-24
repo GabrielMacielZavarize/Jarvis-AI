@@ -96,7 +96,7 @@ class VoiceWatchTests(unittest.IsolatedAsyncioTestCase):
 
 
 class WeatherCardTests(unittest.IsolatedAsyncioTestCase):
-    @patch("jarvis.tools.requests.get")
+    @patch("jarvis.tools.info.requests.get")
     async def test_weather_publishes_card_with_forecast(self, mock_get) -> None:
         mock_get.side_effect = [
             FakeResponse(
@@ -163,7 +163,7 @@ class WeatherCardTests(unittest.IsolatedAsyncioTestCase):
 
 
 class NewsToolTests(unittest.IsolatedAsyncioTestCase):
-    @patch("jarvis.tools.DDGS")
+    @patch("jarvis.tools.info.DDGS")
     async def test_search_news_success(self, mock_ddgs) -> None:
         mock_ddgs.return_value.news.return_value = [
             {
@@ -180,7 +180,7 @@ class NewsToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Nova armadura revelada (Stark News)", result)
         self.assertEqual(mock_ddgs.return_value.news.call_args.kwargs["region"], "br-pt")
 
-    @patch("jarvis.tools.DDGS")
+    @patch("jarvis.tools.info.DDGS")
     async def test_search_news_failure(self, mock_ddgs) -> None:
         mock_ddgs.return_value.news.side_effect = RuntimeError("offline")
 
@@ -196,7 +196,7 @@ class TimeToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.startswith("Horário local:"))
         self.assertIn("UTC", result)
 
-    @patch("jarvis.tools.requests.get")
+    @patch("jarvis.tools.info.requests.get")
     async def test_time_in_city_uses_geocoded_timezone(self, mock_get) -> None:
         mock_get.return_value = FakeResponse(
             {
@@ -217,7 +217,7 @@ class TimeToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Tóquio, Japão", result)
         self.assertIn("UTC+09:00", result)
 
-    @patch("jarvis.tools.requests.get")
+    @patch("jarvis.tools.info.requests.get")
     async def test_time_city_not_found(self, mock_get) -> None:
         mock_get.return_value = FakeResponse({"results": []})
 
@@ -312,7 +312,7 @@ class HudAppearanceToolTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(match_hud_theme(text), theme)
 
     async def test_theme_and_cinema_report_what_the_hud_shows(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"theme": "mark3", "cinema": True})) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"theme": "mark3", "cinema": True})) as request:
             result = await set_hud_appearance(FakeRunContext(), theme="vermelho", cinema=True)
 
         request.assert_awaited_once_with("appearance", {"theme": "mark3", "cinema": True})
@@ -320,20 +320,20 @@ class HudAppearanceToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.endswith("modo cinema ligado (só o núcleo e a legenda)."))
 
     async def test_friday_by_the_way_speech_recognition_writes_it(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"theme": "friday", "cinema": False})) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"theme": "friday", "cinema": False})) as request:
             await set_hud_appearance(FakeRunContext(), theme="chama a Fraidei")
 
         request.assert_awaited_once_with("appearance", {"theme": "friday", "cinema": None})
 
     async def test_unknown_theme_changes_nothing(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock()) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock()) as request:
             result = await set_hud_appearance(FakeRunContext(), theme="verde-limão")
 
         request.assert_not_awaited()
         self.assertTrue(result.startswith("NADA mudou"))
 
     async def test_without_hud_nothing_changes(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value=None)):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value=None)):
             result = await set_hud_appearance(FakeRunContext(), cinema=False)
 
         self.assertIn("NADA mudou: o HUD não está conectado", result)
@@ -342,7 +342,7 @@ class HudAppearanceToolTests(unittest.IsolatedAsyncioTestCase):
 class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_close_reports_what_the_hud_actually_closed(self) -> None:
         reply = {"open": [NOTE], "changed": [WEATHER, SCREEN], "unmatched": []}
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value=reply)) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value=reply)) as request:
             result = await manage_hud_panels(FakeRunContext(), action="close", panels=["weather", "screen"])
 
         request.assert_awaited_once_with(
@@ -356,7 +356,7 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_screen_panel_reaches_the_hud(self) -> None:
         # Regressão: 'screen' era descartado antes de chegar ao HUD e o modelo dizia "fechado".
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": [], "changed": [SCREEN]})) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": [], "changed": [SCREEN]})) as request:
             result = await manage_hud_panels(FakeRunContext(), action="close", panels=["screen"])
 
         self.assertEqual(request.await_args.args[1]["targets"], ["screen"])
@@ -364,7 +364,7 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_close_missing_panel_says_nothing_was_closed(self) -> None:
         reply = {"open": [MEDIA], "changed": [], "unmatched": ["leitura de tela"]}
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value=reply)):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value=reply)):
             result = await manage_hud_panels(FakeRunContext(), action="close", panels=["leitura de tela"])
 
         self.assertTrue(result.startswith("NADA foi fechado:"))
@@ -374,7 +374,7 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_close_without_panels_targets_the_most_recent(self) -> None:
         reply = {"open": [], "changed": [panel("timer", "Timer", "macarrão · concluído")]}
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value=reply)) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value=reply)) as request:
             result = await manage_hud_panels(FakeRunContext(), action="close")
 
         request.assert_awaited_once_with("close", {"targets": ["last"], "kinds": []})
@@ -382,7 +382,7 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_titles_are_forwarded_for_matching_on_the_hud(self) -> None:
         reply = {"open": [NOTE], "changed": [dict(NOTE, expanded=True)]}
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value=reply)) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value=reply)) as request:
             result = await manage_hud_panels(
                 FakeRunContext(), action="expand", panels=["rascunho lista de compras estrogonofe de frango"]
             )
@@ -393,7 +393,7 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "Ampliado no centro do HUD: Lista de compras estrogonofe de frango (ampliado) [note].")
 
     async def test_expand_with_nothing_open(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": [], "changed": []})):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": [], "changed": []})):
             result = await manage_hud_panels(FakeRunContext(), action="expand", panels=["email"])
 
         self.assertEqual(
@@ -403,7 +403,7 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_list_shows_titles_newest_first(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": [SCREEN, MEDIA], "changed": []})):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": [SCREEN, MEDIA], "changed": []})):
             listed = await manage_hud_panels(FakeRunContext(), action="list")
 
         self.assertEqual(
@@ -413,16 +413,16 @@ class HudPanelToolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_close_all_and_collapse(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": [], "changed": [SCREEN, MEDIA]})):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": [], "changed": [SCREEN, MEDIA]})):
             closed = await manage_hud_panels(FakeRunContext(), action="close_all")
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": [SCREEN], "changed": []})):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": [SCREEN], "changed": []})):
             collapsed = await manage_hud_panels(FakeRunContext(), action="collapse")
 
         self.assertTrue(closed.startswith("Fechados 2 painel(is)"))
         self.assertTrue(collapsed.startswith("NADA foi reduzido: nenhum painel estava ampliado."))
 
     async def test_understands_replies_from_an_older_hud_build(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": ["note"], "changed": ["weather"]})):
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": ["note"], "changed": ["weather"]})):
             result = await manage_hud_panels(FakeRunContext(), action="close", panels=["weather"])
 
         self.assertEqual(result, "Fechado no HUD: Meteorologia [weather]. Continuam abertos: Nota [note].")
@@ -478,10 +478,10 @@ class TimerQueryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reports_time_left_for_each_timer(self) -> None:
         context = FakeRunContext()
-        with patch("jarvis.tools.time.time", return_value=1_000_000.0):
+        with patch("jarvis.tools.info.time.time", return_value=1_000_000.0):
             await set_timer(context, minutes=10, label="macarrão")
             await set_timer(context, minutes=1, label="chá")
-        with patch("jarvis.tools.time.time", return_value=1_000_090.0):
+        with patch("jarvis.tools.info.time.time", return_value=1_000_090.0):
             result = await get_timers(context)
 
         self.assertTrue(result.startswith("Timers ativos: 'macarrão': faltam 8 min e 30 s (termina às "))
@@ -512,8 +512,8 @@ class MicrophoneToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reports_hud_microphone_signal_and_windows_defaults(self) -> None:
         windows = {"entrada": "Microfone (Realtek)", "saída": "Alto-falantes (Realtek)"}
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"mic": self.MIC})) as request, patch(
-            "jarvis.tools._windows_default_audio", return_value=windows
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"mic": self.MIC})) as request, patch(
+            "jarvis.tools.session._windows_default_audio", return_value=windows
         ):
             result = await check_microphone(FakeRunContext())
 
@@ -527,8 +527,8 @@ class MicrophoneToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_muted_microphone(self) -> None:
         mic = dict(self.MIC, enabled=False, is_default=True, available=[])
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"mic": mic})), patch(
-            "jarvis.tools._windows_default_audio", return_value={}
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"mic": mic})), patch(
+            "jarvis.tools.session._windows_default_audio", return_value={}
         ):
             result = await check_microphone(FakeRunContext())
 
@@ -539,15 +539,15 @@ class MicrophoneToolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_hud_offline_still_reports_windows_defaults(self) -> None:
-        with patch("jarvis.tools._windows_default_audio", return_value={"entrada": "Microfone (Realtek)"}):
+        with patch("jarvis.tools.session._windows_default_audio", return_value={"entrada": "Microfone (Realtek)"}):
             result = await check_microphone(FakeRunContext())
 
         self.assertTrue(result.startswith("Não consegui consultar o HUD"))
         self.assertIn("Padrões do Windows: entrada 'Microfone (Realtek)'.", result)
 
     async def test_outdated_hud_build(self) -> None:
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"open": [], "changed": []})), patch(
-            "jarvis.tools._windows_default_audio", return_value={}
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"open": [], "changed": []})), patch(
+            "jarvis.tools.session._windows_default_audio", return_value={}
         ):
             result = await check_microphone(FakeRunContext())
 
@@ -584,13 +584,13 @@ class FakeSpeechHandle:
 
 class EndSessionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        patcher = patch("jarvis.tools.FAREWELL_AUDIO_TAIL_S", 0)
+        patcher = patch("jarvis.tools.session.FAREWELL_AUDIO_TAIL_S", 0)
         patcher.start()
         self.addCleanup(patcher.stop)
 
     async def test_hud_closes_the_link_after_the_goodbye(self) -> None:
         session = SimpleNamespace(shutdown=unittest.mock.Mock())
-        with patch("jarvis.tools.hud_request", AsyncMock(return_value={"ended": True})) as request:
+        with patch("jarvis.tools.session.hud_request", AsyncMock(return_value={"ended": True})) as request:
             await _hang_up(session, wait_for_farewell=False)
 
         request.assert_awaited_once_with("end_session")
@@ -613,7 +613,7 @@ class EndSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(session._events.get("speech_created"))
 
     async def test_gives_up_waiting_when_no_goodbye_comes(self) -> None:
-        with patch("jarvis.tools.FAREWELL_START_TIMEOUT_S", 0.01), self.assertLogs("jarvis-tools", "WARNING"):
+        with patch("jarvis.tools.session.FAREWELL_START_TIMEOUT_S", 0.01), self.assertLogs("jarvis-tools", "WARNING"):
             await _wait_for_farewell(rtc.EventEmitter())
 
     async def test_tool_schedules_hang_up_after_its_speech(self) -> None:

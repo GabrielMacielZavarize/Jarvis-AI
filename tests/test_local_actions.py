@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from livekit.agents import StopResponse, llm
 
+from partes import TOOLS, in_all
 from jarvis.voice import local_actions
 from jarvis.voice.local_actions import LocalContext, execute, missing_requirement, needs_link, quick_command, routine_names, spoken_date, spoken_time
 from jarvis.voice.local_intents import Intent, recognize
@@ -107,7 +108,7 @@ class ExecuteTests(unittest.TestCase):
         window.assert_called_once_with("Google Chrome", "maximize", None)
 
     def test_time_and_date_are_local(self) -> None:
-        with patch("jarvis.tools.show_card", AsyncMock()) as card:
+        with in_all(TOOLS, "show_card", AsyncMock()) as card:
             self.assertTrue(run(Intent("time", "now")).reply.startswith(("São ", "É uma")))
             self.assertTrue(run(Intent("date", "now")).reply.startswith("Hoje é "))
         self.assertEqual(card.await_count, 2)

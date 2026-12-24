@@ -348,13 +348,13 @@ class ScreenAndEmailTests(VoiceprintCase):
         enroll_owner(self.profile_path)
 
         speak(self.guard, self.clock, STRANGER)
-        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.mail.smtplib.SMTP", FakeSMTP):
             refused = await tools["confirm_email_send"](context, code=code)
         self.assertIn("Não reconheci a sua voz", refused)
         self.assertIsNotNone(context.userdata[PENDING_EMAIL_KEY])
 
         speak(self.guard, self.clock, OWNER)
-        with patch("jarvis.tools.smtplib.SMTP", FakeSMTP):
+        with patch("jarvis.tools.mail.smtplib.SMTP", FakeSMTP):
             sent = await tools["confirm_email_send"](context, code=code)
         self.assertIn("Email enviado com sucesso", sent)
 
