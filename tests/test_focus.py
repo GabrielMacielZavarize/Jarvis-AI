@@ -386,7 +386,7 @@ class EngineHoldTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patcher = patch("jarvis.alerts.proactive.REMINDERS_FILE", Path(folder.name) / "lembretes.json")
+        patcher = patch("jarvis.alerts.reminders.REMINDERS_FILE", Path(folder.name) / "lembretes.json")
         patcher.start()
         self.addCleanup(patcher.stop)
         self.focusing = False
@@ -488,7 +488,7 @@ class HeldQueueRestartTests(unittest.IsolatedAsyncioTestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "lembretes.json"
-        patcher = patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path)
+        patcher = patch("jarvis.alerts.reminders.REMINDERS_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.focusing = True

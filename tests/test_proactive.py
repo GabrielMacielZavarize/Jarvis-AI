@@ -134,7 +134,7 @@ class FileTestCase(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.path = self.folder / "lembretes.json"
-        patcher = patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path)
+        patcher = patch("jarvis.alerts.reminders.REMINDERS_FILE", self.path)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -263,7 +263,7 @@ class ReminderFileTests(FileTestCase):
         for text, due in (("Café", at(19, 13)), ("  ", at(20, 10)), ("Renovar", at(1, 10, year=2028))):
             with self.subTest(text=text), self.assertRaises(ReminderRefused):
                 add_reminder(text, due, now=MONDAY)
-        with patch("jarvis.alerts.proactive.MAX_REMINDERS", 1):
+        with patch("jarvis.alerts.reminders.MAX_REMINDERS", 1):
             add_reminder("Um", at(20, 10), now=MONDAY)
             with self.assertRaises(ReminderRefused):
                 add_reminder("Dois", at(20, 11), now=MONDAY)
@@ -824,7 +824,7 @@ class CertsEngineTests(FileTestCase):
         self.assertEqual(self.hub.triggers, [])
 
     async def test_voice_can_mute_and_unmute_certificates(self) -> None:
-        with patch("jarvis.alerts.proactive.tool_status", AsyncMock()), patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path):
+        with patch("jarvis.alerts.proactive.tool_status", AsyncMock()), patch("jarvis.alerts.reminders.REMINDERS_FILE", self.path):
             muted = await configure_alerts(FakeRunContext(), "mute", "certificados")
             self.assertIn("certificados", muted)
             self.assertIn("certs", proactive.load_state(self.path)["muted"])

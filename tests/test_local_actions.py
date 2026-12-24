@@ -130,7 +130,7 @@ class ExecuteTests(unittest.TestCase):
     def test_reminder_is_saved_like_the_tool_does(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "lembretes.json"
-            with patch("jarvis.alerts.proactive.REMINDERS_FILE", path):
+            with patch("jarvis.alerts.reminders.REMINDERS_FILE", path):
                 result = run(Intent("reminder", "set", target="tirar a roupa", when="daqui a 20 minutos"))
                 self.assertTrue(result.ok, result.reply)
                 self.assertTrue(result.reply.startswith("Lembrete marcado para hoje"))

@@ -377,7 +377,7 @@ class NetworkEngineTests(FileTestCase):
         self.assertEqual([way for _, way in routed], ["hud"])
 
     async def test_voice_can_mute_and_unmute_the_network_topic(self) -> None:
-        with patch("jarvis.alerts.proactive.tool_status", AsyncMock()), patch("jarvis.alerts.proactive.REMINDERS_FILE", self.path):
+        with patch("jarvis.alerts.proactive.tool_status", AsyncMock()), patch("jarvis.alerts.reminders.REMINDERS_FILE", self.path):
             for word in ("rede", "wifi", "aparelhos", "network"):
                 await configure_alerts(FakeRunContext(), "mute", word)
                 self.assertIn("network", proactive.load_state(self.path)["muted"], word)

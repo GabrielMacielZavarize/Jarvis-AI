@@ -29,7 +29,7 @@ from jarvis.memory import memory  # noqa: E402
 from jarvis.day import netcheck  # noqa: E402
 from jarvis.osint import netwatch  # noqa: E402
 from jarvis.core import personas  # noqa: E402
-from jarvis.alerts import proactive  # noqa: E402
+from jarvis.alerts import reminders  # noqa: E402
 from jarvis.alerts import push  # noqa: E402
 from jarvis.day import quotes  # noqa: E402
 from jarvis.day import tasks  # noqa: E402
@@ -64,7 +64,7 @@ def _isolated_day(tmp_path, monkeypatch):
     monkeypatch.setattr(netcheck, "HISTORY_FILE", tmp_path / "rede.json")
     monkeypatch.setattr(focus, "FOCUS_FILE", tmp_path / "foco.json")
     # A fila dos avisos segurados no foco mora no lembretes.json: um teste não pode deixar avisos para o seguinte.
-    monkeypatch.setattr(proactive, "REMINDERS_FILE", tmp_path / "lembretes.json")
+    monkeypatch.setattr(reminders, "REMINDERS_FILE", tmp_path / "lembretes.json")
     monkeypatch.setattr(netwatch, "DEVICES_FILE", tmp_path / "rede_aparelhos.json")
     monkeypatch.setattr(netcheck, "_last_run", 0.0)
     # As cotações ficam um minuto em memória: um teste não pode herdar a do anterior.
